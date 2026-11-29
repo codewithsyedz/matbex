@@ -106,8 +106,13 @@ Nothing is matched without a person in v1. The UI offers "Confirm all exact matc
 
 ## Decisions needed
 
-1. **Card takings: post them to the card-clearing account (1015) instead of straight to the bank (1010)?** This is recommended. Each payout then clears exactly one balance, and matching becomes 1:1. Today a card payout has to be matched against several days of sales lines, net of fees. It changes the posting rules for card sales (day-end posting) and needs a migration plan for open balances, so it is its own decision and change. v1 works either way, using rule 4.
-2. **Which banks first** for format presets: Al Rajhi, SNB, Riyad Bank, SAB, Alinma? Until there are presets, column mapping handles any CSV or XLSX.
+1. **Decided (2026-11-30): use the clearing account.**
+   - **Finding (staging):** card takings have *already* posted to 1015 since 4 Aug 2026 (`post_daily_sales_to_ledger`; 1010 before that). What was missing is the other side: no payout was ever recorded (0 `card_settlement_deposits`), so 1015 holds 126,298.00 that has never been cleared.
+   - **Built:** "Card payout" on a money-in bank statement line (`GET/POST /api/v1/bank/statement-lines/:id/card-payout`). It suggests the run of uncleared card days (per branch or combined) that the payout covers, with the fee, records it through the existing `post_card_settlement_deposit` (Dr bank net, Dr 6620 fee, Cr 1015 gross), and matches the line.
+   - **The backlog:** importing the bank statements for Aug–Nov and recording each payout clears it.
+
+   The original question was: This is recommended. Each payout then clears exactly one balance, and matching becomes 1:1. Today a card payout has to be matched against several days of sales lines, net of fees. It changes the posting rules for card sales (day-end posting) and needs a migration plan for open balances, so it is its own decision and change. v1 works either way, using rule 4.
+2. **Decided: Al Rajhi and SNB first.** Waiting on one anonymised statement export from each, because building a preset from a guessed layout risks misreading amounts. Until then, column mapping, with automatic English and Arabic header guessing, handles any CSV or XLSX.
 3. **Accountants and adjustments:** may an accountant post the fee difference when matching, or does that go through the journal approval queue (pending until an owner or manager approves)? The recommendation is the queue, consistent with manual journals. The match is held as "awaiting approval" until then.
 4. **After sign-off:** refuse to void or unmatch anything dated on or before `reconciled_through` (recommended), or only warn?
 
