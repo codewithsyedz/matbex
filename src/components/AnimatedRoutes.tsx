@@ -229,6 +229,7 @@ const Compliance = lazy(() => import("@/pages/Compliance"));
 const InstallmentReconciliation = lazy(() => import("@/pages/InstallmentReconciliation"));
 const BnplReport = lazy(() => import("@/pages/BnplReport"));
 const CardSettlementClearing = lazy(() => import("@/pages/CardSettlementClearing"));
+const BankReconciliation = lazy(() => import("@/pages/BankReconciliation"));
 const CoaMigrationPreview = lazy(() => import("@/pages/CoaMigrationPreview"));
 const PostingRuleAudit = lazy(() => import("@/pages/PostingRuleAudit"));
 const DailyOverheadClosing = lazy(() => import("@/pages/DailyOverheadClosing"));
@@ -997,6 +998,9 @@ export function AnimatedRoutes() {
         } />
         <Route path="/accounting/bnpl-report" element={
           <TenantRoute Component={BnplReport} />
+        } />
+        <Route path="/accounting/bank-reconciliation" element={
+          <TenantRoute Component={BankReconciliation} />
         } />
         <Route path="/accounting/card-settlement-clearing" element={
           <TenantRoute Component={CardSettlementClearing} />

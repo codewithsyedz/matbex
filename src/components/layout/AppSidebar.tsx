@@ -47,7 +47,7 @@ import {
   BookOpenCheck,
   CalendarClock,
 } from "lucide-react";
-import { Soup, Webhook, CalendarCheck } from "lucide-react";
+import { Soup, Webhook, CalendarCheck, Landmark } from "lucide-react";
 import { Building2 } from "lucide-react";
 import { LayoutGrid } from "lucide-react";
 import { History as HistoryIcon } from "lucide-react";
@@ -197,6 +197,7 @@ const getNavGroups = (t: (key: string, options?: { defaultValue?: string }) => s
       { title: "Trial Balance", url: "/reports/trial-balance", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting", section: "Statements" },
       { title: t("app.financialStatements.title"), url: "/reports/financial-statements", icon: LayoutGrid, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting", section: "Statements" },
       { title: "Branch Ledger", url: "/reports/branch-ledger", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, section: "Statements" },
+      { title: "Bank Reconciliation", url: "/accounting/bank-reconciliation", icon: Landmark, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting", section: "Bank & cards" },
       { title: "Card Settlement Clearing", url: "/accounting/card-settlement-clearing", icon: CreditCard, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting", section: "Bank & cards" },
       { title: "Bank Statement Match", url: "/accounting/capital-statement-match", icon: Link2, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting", section: "Bank & cards" },
       { title: "Installments (BNPL)", url: "/accounting/installments", icon: CalendarClock, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting", section: "Installments" },

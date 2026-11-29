@@ -39,6 +39,12 @@ const TENANT_B_ID = process.env.RLS_TEST_TENANT_B_ID;
 const TENANT_PRIVATE_TABLES = [
   "account_balance_recompute_log",
   "account_transactions",
+  "bank_accounts",
+  "bank_match_ledger_lines",
+  "bank_matches",
+  "bank_reconciliations",
+  "bank_statement_imports",
+  "bank_statement_lines",
   "journal_entries",
   "ledger_entry_counters",
   "ledger_integrity_violations",

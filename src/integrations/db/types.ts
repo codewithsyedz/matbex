@@ -1060,6 +1060,391 @@ export type Database = {
         }
         Relationships: []
       }
+      bank_accounts: {
+        Row: {
+          account_id: string
+          bank_name: string | null
+          branch_id: string | null
+          column_mapping: Json
+          created_at: string
+          created_by: string | null
+          currency: string
+          iban: string | null
+          id: string
+          is_active: boolean
+          name: string
+          opening_balance: number
+          opening_date: string
+          reconciled_through: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          bank_name?: string | null
+          branch_id?: string | null
+          column_mapping?: Json
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          iban?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          opening_balance?: number
+          opening_date: string
+          reconciled_through?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          bank_name?: string | null
+          branch_id?: string | null
+          column_mapping?: Json
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          iban?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          opening_balance?: number
+          opening_date?: string
+          reconciled_through?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "bank_accounts_account_id_fkey"
+              columns: ["account_id"]
+              isOneToOne: false
+              referencedRelation: "chart_of_accounts"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_accounts_branch_id_fkey"
+              columns: ["branch_id"]
+              isOneToOne: false
+              referencedRelation: "branches"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_accounts_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      bank_match_ledger_lines: {
+        Row: {
+          ledger_line_id: string
+          match_id: string
+          tenant_id: string
+        }
+        Insert: {
+          ledger_line_id: string
+          match_id: string
+          tenant_id: string
+        }
+        Update: {
+          ledger_line_id?: string
+          match_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "bank_match_ledger_lines_ledger_line_id_fkey"
+              columns: ["ledger_line_id"]
+              isOneToOne: true
+              referencedRelation: "account_transactions"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_match_ledger_lines_match_id_fkey"
+              columns: ["match_id"]
+              isOneToOne: false
+              referencedRelation: "bank_matches"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_match_ledger_lines_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      bank_matches: {
+        Row: {
+          bank_account_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          ledger_total: number
+          note: string | null
+          rule: string
+          snapshot: Json
+          statement_total: number
+          tenant_id: string
+          undone_at: string | null
+          undone_by: string | null
+        }
+        Insert: {
+          bank_account_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ledger_total: number
+          note?: string | null
+          rule?: string
+          snapshot?: Json
+          statement_total: number
+          tenant_id: string
+          undone_at?: string | null
+          undone_by?: string | null
+        }
+        Update: {
+          bank_account_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ledger_total?: number
+          note?: string | null
+          rule?: string
+          snapshot?: Json
+          statement_total?: number
+          tenant_id?: string
+          undone_at?: string | null
+          undone_by?: string | null
+        }
+        Relationships: [
+            {
+              foreignKeyName: "bank_matches_bank_account_id_fkey"
+              columns: ["bank_account_id"]
+              isOneToOne: false
+              referencedRelation: "bank_accounts"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_matches_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      bank_reconciliations: {
+        Row: {
+          bank_account_id: string
+          id: string
+          ignored_statement_total: number
+          ledger_balance: number
+          outstanding_ledger_count: number
+          outstanding_ledger_total: number
+          signed_off_at: string
+          signed_off_by: string | null
+          statement_balance: number
+          tenant_id: string
+          through_date: string
+        }
+        Insert: {
+          bank_account_id: string
+          id?: string
+          ignored_statement_total: number
+          ledger_balance: number
+          outstanding_ledger_count: number
+          outstanding_ledger_total: number
+          signed_off_at?: string
+          signed_off_by?: string | null
+          statement_balance: number
+          tenant_id: string
+          through_date: string
+        }
+        Update: {
+          bank_account_id?: string
+          id?: string
+          ignored_statement_total?: number
+          ledger_balance?: number
+          outstanding_ledger_count?: number
+          outstanding_ledger_total?: number
+          signed_off_at?: string
+          signed_off_by?: string | null
+          statement_balance?: number
+          tenant_id?: string
+          through_date?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "bank_reconciliations_bank_account_id_fkey"
+              columns: ["bank_account_id"]
+              isOneToOne: false
+              referencedRelation: "bank_accounts"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_reconciliations_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      bank_statement_imports: {
+        Row: {
+          bank_account_id: string
+          created_at: string
+          duplicate_count: number
+          file_name: string | null
+          id: string
+          imported_by: string | null
+          new_count: number
+          period_from: string | null
+          period_to: string | null
+          rejected_count: number
+          row_count: number
+          tenant_id: string
+        }
+        Insert: {
+          bank_account_id: string
+          created_at?: string
+          duplicate_count?: number
+          file_name?: string | null
+          id?: string
+          imported_by?: string | null
+          new_count?: number
+          period_from?: string | null
+          period_to?: string | null
+          rejected_count?: number
+          row_count?: number
+          tenant_id: string
+        }
+        Update: {
+          bank_account_id?: string
+          created_at?: string
+          duplicate_count?: number
+          file_name?: string | null
+          id?: string
+          imported_by?: string | null
+          new_count?: number
+          period_from?: string | null
+          period_to?: string | null
+          rejected_count?: number
+          row_count?: number
+          tenant_id?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "bank_statement_imports_bank_account_id_fkey"
+              columns: ["bank_account_id"]
+              isOneToOne: false
+              referencedRelation: "bank_accounts"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_statement_imports_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      bank_statement_lines: {
+        Row: {
+          amount: number
+          bank_account_id: string
+          created_at: string
+          description: string | null
+          fingerprint: string
+          id: string
+          ignore_reason: string | null
+          import_id: string | null
+          match_id: string | null
+          reference: string | null
+          running_balance: number | null
+          status: string
+          status_at: string | null
+          status_by: string | null
+          tenant_id: string
+          txn_date: string
+          value_date: string | null
+        }
+        Insert: {
+          amount: number
+          bank_account_id: string
+          created_at?: string
+          description?: string | null
+          fingerprint: string
+          id?: string
+          ignore_reason?: string | null
+          import_id?: string | null
+          match_id?: string | null
+          reference?: string | null
+          running_balance?: number | null
+          status?: string
+          status_at?: string | null
+          status_by?: string | null
+          tenant_id: string
+          txn_date: string
+          value_date?: string | null
+        }
+        Update: {
+          amount?: number
+          bank_account_id?: string
+          created_at?: string
+          description?: string | null
+          fingerprint?: string
+          id?: string
+          ignore_reason?: string | null
+          import_id?: string | null
+          match_id?: string | null
+          reference?: string | null
+          running_balance?: number | null
+          status?: string
+          status_at?: string | null
+          status_by?: string | null
+          tenant_id?: string
+          txn_date?: string
+          value_date?: string | null
+        }
+        Relationships: [
+            {
+              foreignKeyName: "bank_statement_lines_bank_account_id_fkey"
+              columns: ["bank_account_id"]
+              isOneToOne: false
+              referencedRelation: "bank_accounts"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_statement_lines_import_id_fkey"
+              columns: ["import_id"]
+              isOneToOne: false
+              referencedRelation: "bank_statement_imports"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_statement_lines_match_id_fkey"
+              columns: ["match_id"]
+              isOneToOne: false
+              referencedRelation: "bank_matches"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "bank_statement_lines_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       branch_license_seats: {
         Row: {
           created_at: string
