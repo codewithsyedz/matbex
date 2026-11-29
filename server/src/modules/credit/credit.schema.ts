@@ -8,6 +8,8 @@
  *   POST   /api/v1/credit/sales/:id/write-off                     write off what a sale still owes
  *   POST   /api/v1/credit/adjustments                             manual balance adjustment
  *   POST   /api/v1/credit/adjustments/:id/revert                  undo a write-off
+ *   GET    /api/v1/credit/aging?restaurantId=                      aging of open customer balances
+ *   GET    /api/v1/credit/customers/:id/statement                 statement of account for a period
  */
 const uuid = { type: "string", format: "uuid" } as const;
 const date = { type: "string", format: "date" } as const;
@@ -16,6 +18,10 @@ export type PayMethod = "cash" | "card" | "bank_transfer" | "cheque" | "other";
 
 export const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
 export const restaurantQuery = { type: "object", required: ["restaurantId"], properties: { restaurantId: uuid } } as const;
+/** GET /api/v1/credit/customers/:id/statement?restaurantId=&from=&to= (defaults: this month to date). */
+export const statementQuery = {
+  type: "object", required: ["restaurantId"], properties: { restaurantId: uuid, from: date, to: date },
+} as const;
 
 export const createInvoiceBody = {
   type: "object",

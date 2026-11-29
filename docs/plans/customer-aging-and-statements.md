@@ -1,0 +1,52 @@
+# Customer aging and statements of account
+
+Status: built (2026-11-30), not yet deployed. This is item #3 in `docs/research/matbex-vs-wafeq.md`.
+
+## What it does
+
+- **`/reports/customer-aging`** (`src/pages/CustomerAging.tsx`, linked from the Customers page as "Aging"):
+  - what each credit customer owes, in 0–30 / 31–60 / 61–90 / 90+ day buckets;
+  - totals per bucket and a CSV export;
+  - an over-limit flag, any credit left on the account, the last payment date, and a link to each customer's statement.
+- **`/customers/:id/statement`** (`src/pages/CustomerStatement.tsx`, linked from the customer page as "Statement"):
+  - a statement of account for a period (default: this month to date);
+  - opening balance, each charge and payment with a running balance, closing balance, and the amount due by age;
+  - prints, or saves as a PDF, through the browser (the controls are hidden in print).
+- **API:**
+  - `GET /api/v1/credit/aging?restaurantId=`;
+  - `GET /api/v1/credit/customers/:id/statement?restaurantId=&from=&to=`.
+
+  Both are read-only, for owners, managers and accountants, with rules in `server/src/modules/credit/credit.reports.ts`.
+- **Strings:** `arAging.*` and `arStatement.*`, in English and Arabic.
+
+## How the numbers are made
+
+- **Aging** uses the open items of `customers.current_balance` (`recompute_customer_balance`):
+  - plus what is still owed on unpaid credit sales;
+  - plus manual debit and correction adjustments;
+  - minus manual credits and write-offs;
+  - minus payments on invoices that have no sales linked.
+
+  Credits are applied to the oldest debits first, and the rest is bucketed by days since the item's date. The aging total therefore equals the stored balance (local check: 11 customers, 676.00 = 676.00).
+- **The statement** lists actual events:
+  - credit sales (+);
+  - invoice payments (−);
+  - payments on sales (−);
+  - write-offs (−) and their reversals (+);
+  - manual debits (+) and credits (−).
+
+  `settlement` adjustments are skipped, because they duplicate the invoice payment.
+
+## Finding: the stored balance can be wrong (staging, 1 of 13 customers)
+
+On the staging copy of production, one customer's transactions add up to 95.00 owed, but `current_balance` is 0.00:
+- **What they were charged:** 503.00 of credit sales and a 282.00 correction.
+- **What they paid:** a 459.00 "custom" invoice (no sales linked) and a 231.00 invoice with sales linked.
+- **Why the formula disagrees:** it subtracts the custom invoice's payment in full, while the sales that invoice billed are also marked `settled` through the linked invoice. Those sales are credited twice, the result goes negative (−82), and the floor at 0 hides it.
+
+The statement shows a warning when its total and the stored balance disagree. It doesn't silently use either figure. **Fixing it is a decision for the owner:** either stop custom invoices from covering sales that are (or later get) linked to another invoice, or base `recompute_customer_balance` on events. The account itself needs a manual review.
+
+## Not done
+
+- Scheduled reminders and emailing statements. The reminders job would go in `server/src/jobs/schedules.ts`, sending through `server/src/email/send.ts`.
+- Aging as of a past date. Today the report is as of today.

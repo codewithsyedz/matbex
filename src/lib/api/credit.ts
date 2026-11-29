@@ -88,3 +88,57 @@ export async function addBalanceAdjustment(input: {
   const { data } = await apiRequest<{ adjustment: { id: string }; balance: number }>("/credit/adjustments", { body: input });
   return data;
 }
+
+export type AgingBucketKey = "current" | "d31_60" | "d61_90" | "d90_plus";
+
+export interface CustomerAgingRow {
+  customerId: string;
+  name: string;
+  phone: string | null;
+  creditLimit: number | null;
+  overLimit: boolean;
+  buckets: Record<AgingBucketKey, number>;
+  total: number;
+  oldestOpenDate: string | null;
+  unappliedCredit: number;
+  recordedBalance: number;
+  lastPaymentDate: string | null;
+}
+
+export async function getCustomerAging(restaurantId: string) {
+  const { data } = await apiRequest<{ asOf: string; totals: Record<AgingBucketKey, number>; total: number; customers: CustomerAgingRow[] }>(
+    `/credit/aging?restaurantId=${encodeURIComponent(restaurantId)}`,
+  );
+  return data;
+}
+
+export interface CustomerStatementLine {
+  date: string;
+  kind: "sale" | "invoice_payment" | "sale_payment" | "write_off" | "write_off_reversal" | "debit" | "credit";
+  reference: string | null;
+  description: string | null;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface CustomerStatementData {
+  customer: { id: string; name: string; phone: string | null; email: string | null; creditLimit: number | null };
+  from: string;
+  to: string;
+  asOf: string;
+  openingBalance: number;
+  charges: number;
+  payments: number;
+  closingBalance: number;
+  lines: CustomerStatementLine[];
+  aging: { buckets: Record<AgingBucketKey, number>; total: number; unappliedCredit: number } | null;
+  recordedBalance: number;
+  balanceMismatch: { transactions: number; recorded: number } | null;
+}
+
+export async function getCustomerStatement(customerId: string, restaurantId: string, from?: string, to?: string) {
+  const q = new URLSearchParams({ restaurantId, ...(from ? { from } : {}), ...(to ? { to } : {}) });
+  const { data } = await apiRequest<CustomerStatementData>(`/credit/customers/${customerId}/statement?${q.toString()}`);
+  return data;
+}

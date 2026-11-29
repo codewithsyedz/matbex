@@ -9,9 +9,10 @@
 import type { FastifyInstance } from "fastify";
 import { requireUser } from "../shared/auth.js";
 import {
-  adjustmentBody, createInvoiceBody, editInvoiceBody, idParams, paymentBody, restaurantQuery, revertBody, writeOffBody,
+  adjustmentBody, createInvoiceBody, editInvoiceBody, idParams, paymentBody, restaurantQuery, revertBody, statementQuery, writeOffBody,
   type AdjustmentInput, type CreateInvoiceInput, type EditInvoiceInput, type PaymentInput, type WriteOffInput,
 } from "./credit.schema.js";
+import { customerAging, customerStatement } from "./credit.reports.service.js";
 import {
   addAdjustment, createInvoice, deleteInvoice, editInvoice, payInvoice, paySale, revertWriteOff, writeOffSale,
 } from "./credit.service.js";
@@ -44,4 +45,12 @@ export async function creditRoutes(app: FastifyInstance) {
 
   app.post<Id & { Body: { restaurantId: string } }>("/credit/adjustments/:id/revert", { schema: { params: idParams, body: revertBody }, config },
     async (req, reply) => reply.code(201).send(await revertWriteOff(req.params.id, req.body.restaurantId, await requireUser(req))));
+
+  // Reports (read-only): aging of what customers owe, and a statement of account for one customer.
+  app.get<{ Querystring: { restaurantId: string } }>("/credit/aging", { schema: { querystring: restaurantQuery }, config },
+    async (req) => customerAging(req.query.restaurantId, await requireUser(req)));
+
+  app.get<Id & { Querystring: { restaurantId: string; from?: string; to?: string } }>("/credit/customers/:id/statement",
+    { schema: { params: idParams, querystring: statementQuery }, config },
+    async (req) => customerStatement(req.params.id, req.query, await requireUser(req)));
 }

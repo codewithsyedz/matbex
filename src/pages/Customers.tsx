@@ -42,6 +42,7 @@ import {
   Edit,
   Eye,
   Clock,
+  CalendarClock,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBranch } from "@/contexts/BranchContext";
@@ -324,6 +325,10 @@ export default function Customers() {
           </div>
           <div className="flex items-center gap-2">
             <BranchSwitcher />
+            <Button variant="outline" onClick={() => navigate("/reports/customer-aging")}>
+              <CalendarClock className="h-4 w-4 me-2" />
+              {t("arAging.button")}
+            </Button>
           <Dialog
             open={isAddDialogOpen}
             onOpenChange={(open) => {

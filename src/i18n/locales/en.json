@@ -3971,5 +3971,59 @@
       "submit": "Post {{amount}} and match",
       "done": "Difference posted and matched"
     }
+  },
+  "arAging": {
+    "button": "Aging",
+    "title": "Customer aging",
+    "subtitle": "What credit customers owe, by how long it has been outstanding. Totals equal the customers' balances.",
+    "export": "Export CSV",
+    "totalOwed": "Total owed",
+    "byCustomer": "By customer",
+    "asOf": "As of {{date}}. Payments are applied to the oldest items first.",
+    "empty": "No customer owes anything right now.",
+    "customer": "Customer",
+    "phone": "Phone",
+    "total": "Total",
+    "lastPayment": "Last payment",
+    "never": "Never",
+    "statement": "Statement",
+    "overLimit": "Over limit",
+    "credit": "{{amount}} credit on account",
+    "buckets": {
+      "current": "0–30 days",
+      "d31_60": "31–60 days",
+      "d61_90": "61–90 days",
+      "d90_plus": "Over 90 days"
+    }
+  },
+  "arStatement": {
+    "button": "Statement",
+    "title": "Statement of account",
+    "from": "From",
+    "to": "To",
+    "print": "Print / PDF",
+    "period": "{{from}} to {{to}}",
+    "opening": "Opening balance",
+    "charges": "Charges",
+    "payments": "Payments",
+    "closing": "Closing balance",
+    "date": "Date",
+    "details": "Details",
+    "debit": "Charge",
+    "credit": "Payment",
+    "balance": "Balance",
+    "openingLine": "Balance brought forward",
+    "noActivity": "No activity in this period.",
+    "agingTitle": "Amount due by age, as of {{date}}",
+    "mismatch": "This customer's transactions add up to {{transactions}}, but their recorded balance is {{recorded}}. Review their invoices and payments before sending the statement.",
+    "kinds": {
+      "sale": "Sale on account",
+      "invoice_payment": "Payment",
+      "sale_payment": "Payment",
+      "write_off": "Written off",
+      "write_off_reversal": "Write-off reversed",
+      "debit": "Charge",
+      "credit": "Credit"
+    }
   }
 }

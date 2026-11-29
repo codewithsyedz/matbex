@@ -2,6 +2,7 @@ import { useState } from "react";
 import { editSale, voidSale } from "@/lib/api/pos";
 import { createSettlementInvoice, deleteSettlementInvoice, paySettlementInvoice, payCreditSale, revertWriteOff, writeOffCreditSale, type CreditPayMethod } from "@/lib/api/credit";
 import { useParams, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +89,7 @@ export default function CustomerDetail() {
   const { format: formatCurrency } = useCurrency();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
   const [settlementPeriod, setSettlementPeriod] = useState<{ start: string; end: string }>({
@@ -484,6 +486,10 @@ export default function CustomerDetail() {
               )}
             </div>
           </div>
+          <Button variant="outline" onClick={() => navigate(`/customers/${customerId}/statement`)}>
+            <FileText className="h-4 w-4 me-2" />
+            {t("arStatement.button")}
+          </Button>
           <Badge
             className={
               customer.credit_status === "active"
