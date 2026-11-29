@@ -10,12 +10,12 @@ import type { FastifyInstance } from "fastify";
 import { requireUser } from "../shared/auth.js";
 import {
   createAccountBody, idParams, ignoreBody, importBody, linesQuery, matchBody, reconcileBody, reconciliationQuery,
-  restaurantBody, restaurantQuery, updateAccountBody, postFromLineBody,
+  restaurantBody, restaurantQuery, updateAccountBody, postFromLineBody, cardPayoutBody, type CardPayoutInput,
   type CreateAccountInput, type IgnoreInput, type ImportInput, type LinesQuery, type MatchInput, type PostFromLineInput, type ReconcileInput,
   type UpdateAccountInput,
 } from "./bank.schema.js";
 import {
-  confirmExact, createAccount, createMatch, importStatement, ledgerLines, listAccounts, postFromLine, reconcile, reconciliation,
+  cardPayoutSuggestion, confirmExact, createAccount, recordCardPayout, createMatch, importStatement, ledgerLines, listAccounts, postFromLine, reconcile, reconciliation,
   setIgnored, statementLines, suggestions, undoMatch, updateAccount,
 } from "./bank.service.js";
 
@@ -65,6 +65,12 @@ export async function bankRoutes(app: FastifyInstance) {
 
   app.post<Id & { Body: PostFromLineInput }>("/bank/statement-lines/:id/post", { schema: { params: idParams, body: postFromLineBody }, config },
     async (req, reply) => reply.code(201).send(await postFromLine(req.params.id, req.body, await requireUser(req))));
+
+  app.get<Id & { Querystring: R }>("/bank/statement-lines/:id/card-payout", { schema: { params: idParams, querystring: restaurantQuery }, config },
+    async (req) => cardPayoutSuggestion(req.params.id, req.query.restaurantId, await requireUser(req)));
+
+  app.post<Id & { Body: CardPayoutInput }>("/bank/statement-lines/:id/card-payout", { schema: { params: idParams, body: cardPayoutBody }, config },
+    async (req, reply) => reply.code(201).send(await recordCardPayout(req.params.id, req.body, await requireUser(req))));
 
   app.get<Id & { Querystring: { restaurantId: string; asOf?: string } }>("/bank/accounts/:id/reconciliation",
     { schema: { params: idParams, querystring: reconciliationQuery }, config },

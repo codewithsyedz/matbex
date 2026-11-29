@@ -221,3 +221,24 @@ export interface ReconcileInput {
   throughDate: string;
   statementBalance: number;
 }
+
+export const cardPayoutBody = {
+  type: "object",
+  additionalProperties: false,
+  required: ["restaurantId", "gross", "periodFrom", "periodTo"],
+  properties: {
+    restaurantId: uuid,
+    /** Card takings the payout covers; the fee is gross − the statement amount. */
+    gross: { type: "number", exclusiveMinimum: 0, maximum: 1_000_000_000 },
+    periodFrom: date,
+    periodTo: date,
+    branchId: { ...uuid, nullable: true },
+  },
+} as const;
+export interface CardPayoutInput {
+  restaurantId: string;
+  gross: number;
+  periodFrom: string;
+  periodTo: string;
+  branchId?: string | null;
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
-import { suggestMatches, type MatcherLedgerLine, type MatcherStatementLine } from "./bank.matcher.js";
+import { suggestCardPayout, suggestMatches, type MatcherLedgerLine, type MatcherStatementLine } from "./bank.matcher.js";
 
 const s = (id: string, txn_date: string, amount: number, description: string | null = null, reference: string | null = null): MatcherStatementLine =>
   ({ id, txn_date, amount, description, reference });
@@ -63,4 +63,20 @@ test("name: same amount and a shared distinctive word; generic words don't count
   strictEqual(out.length, 1);
   strictEqual(out[0].rule, "name");
   deepStrictEqual([out[0].statementLineIds[0], out[0].ledgerLineIds[0], out[0].reason.word], ["s1", "l1", "azizia"]);
+});
+
+
+test("card payout from the clearing account: consecutive uncleared days, smallest fee, per branch when it fits", () => {
+  const days = [
+    { date: "2026-11-01", branchId: "A", gross: 1000 },
+    { date: "2026-11-02", branchId: "A", gross: 1500 },
+    { date: "2026-11-02", branchId: "B", gross: 800 },
+    { date: "2026-11-03", branchId: "A", gross: 700 },
+  ];
+  const s = suggestCardPayout(2425, "2026-11-03", days)!; // A: 1 + 2 Nov = 2500 gross, fee 75 (3%)
+  deepStrictEqual([s.branchId, s.periodFrom, s.periodTo, s.gross, s.fee, s.feePct], ["A", "2026-11-01", "2026-11-02", 2500, 75, 3]);
+  const exact = suggestCardPayout(700, "2026-11-04", days)!; // A on 3 Nov, no fee
+  deepStrictEqual([exact.periodFrom, exact.fee], ["2026-11-03", 0]);
+  strictEqual(suggestCardPayout(100, "2026-11-04", days), null);
+  strictEqual(suggestCardPayout(-50, "2026-11-04", days), null);
 });

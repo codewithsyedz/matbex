@@ -23,11 +23,11 @@ import { inServiceTx, type ServiceTx } from "../shared/db.js";
 import { requireRestaurantRole, type RestaurantRole } from "../shared/access.js";
 import { bankRepository, type BankAccount } from "./bank.repository.js";
 import { fingerprintRows } from "./bank.fingerprint.js";
-import { suggestMatches } from "./bank.matcher.js";
+import { suggestCardPayout, suggestMatches } from "./bank.matcher.js";
 import { ledgerRepository } from "../ledger/ledger.repository.js";
 import { postJournalInTx } from "../ledger/ledger.service.js";
 import type {
-  CreateAccountInput, IgnoreInput, ImportInput, LinesQuery, MatchInput, PostFromLineInput, ReconcileInput, UpdateAccountInput,
+  CardPayoutInput, CreateAccountInput, IgnoreInput, ImportInput, LinesQuery, MatchInput, PostFromLineInput, ReconcileInput, UpdateAccountInput,
 } from "./bank.schema.js";
 import { roundMoney, sumMoney } from "../../../../src/lib/vatInclusive.ts";
 
@@ -409,5 +409,68 @@ export async function reconcile(id: string, input: ReconcileInput, claims: Claim
       ignoredTotal: s.ignoredStatement.total, userId: claims.sub,
     });
     return { reconciliationId, throughDate: input.throughDate, ...s };
+  });
+}
+
+const shiftDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Loads a money-in statement line that can be recorded as a card payout. */
+async function payoutLine(repo: ReturnType<typeof bankRepository>, tenantId: string, lineId: string, lock: boolean) {
+  const line = await repo.statementLine(tenantId, lineId);
+  if (!line) throw notFound("Statement line not found", "statement_line_not_found");
+  const account = await loadAccount(repo, tenantId, line.bank_account_id, lock);
+  if (!afterReconciled(account, line.txn_date)) throw inReconciledPeriod(account.reconciled_through!);
+  if (line.status !== "unmatched") throw conflict("Only an unmatched line can be recorded", "statement_line_taken");
+  const [full] = await repo.statementLines(account.id, { status: "all", ids: [lineId] });
+  if (full.amount <= 0) throw badRequest("A card payout is money coming in", "not_money_in");
+  return { account, full };
+}
+
+/**
+ * Card takings since 4 Aug 2026 post to Card Settlements Receivable (1015); a mada/card payout
+ * clears it. Suggests which uncleared card days a money-in statement line pays out, with the fee.
+ */
+export async function cardPayoutSuggestion(lineId: string, restaurantId: string, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    const repo = bankRepository(t);
+    const access = await requireRestaurantRole(t.tx, claims.sub, restaurantId, BANK_ROLES);
+    const { full } = await payoutLine(repo, access.tenantId, lineId, false);
+    const rows = await repo.unclearedCardDays(access.tenantId, shiftDays(full.txn_date, -14), full.txn_date);
+    const days = rows.map((r) => ({ date: r.date, branchId: r.branch_id, gross: r.gross }));
+    return { net: full.amount, suggestion: suggestCardPayout(full.amount, full.txn_date, days), unclearedDays: days };
+  });
+}
+
+/**
+ * Records the payout with the existing card settlement flow (Dr bank net, Dr bank charges 6620
+ * fee, Cr 1015 gross; card_settlement_deposits row for the period) and matches it to the line.
+ */
+export async function recordCardPayout(lineId: string, input: CardPayoutInput, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    const repo = bankRepository(t);
+    const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, BANK_ROLES);
+    const { account, full } = await payoutLine(repo, access.tenantId, lineId, true);
+    if ((await repo.profileTenant(claims.sub)) !== access.tenantId) throw forbidden("Switch to this business first", "tenant_mismatch");
+    if (input.periodFrom > input.periodTo) throw badRequest("The period ends before it starts", "period_invalid");
+    if (input.periodTo > full.txn_date) throw badRequest("The card days can't be after the payout", "period_after_payout");
+    const gross = roundMoney(input.gross);
+    const fee = roundMoney(gross - full.amount);
+    if (fee < 0) throw badRequest("The gross card takings can't be less than the payout", "gross_below_payout");
+    let posted;
+    try {
+      posted = await repo.postCardSettlement({
+        date: full.txn_date, gross, fee, branchId: input.branchId ?? null, bankAccountId: account.account_id,
+        reference: full.reference, notes: full.description ?? "Card payout from bank statement",
+        periodFrom: input.periodFrom, periodTo: input.periodTo,
+      });
+    } catch (e) {
+      const msg = (e as { message?: string }).message ?? "";
+      if (/not configured|Not authorised|Invalid bank account|between zero/i.test(msg)) throw badRequest(msg, "card_settlement_rejected");
+      if (/locked/i.test(msg)) throw conflict(msg, "period_locked");
+      throw e;
+    }
+    if (!posted.bankLineId) throw conflict("The payout was recorded without a bank line", "card_settlement_rejected");
+    const m = await matchInTx(repo, account, access.tenantId, claims.sub, [lineId], [posted.bankLineId], null, "card_payout");
+    return { depositId: posted.depositId, matchId: m.matchId, gross, fee };
   });
 }

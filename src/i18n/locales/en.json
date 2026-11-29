@@ -3970,6 +3970,20 @@
       "memoPlaceholder": "e.g. Card processing fees",
       "submit": "Post {{amount}} and match",
       "done": "Difference posted and matched"
+    },
+    "card": {
+      "title": "Card payout",
+      "description": "Record a mada/card payout: it clears the card days it covers from Card Settlements Receivable (1015), posts the fee to bank charges (6620), and matches this line.",
+      "suggested": "Looks like card takings from {{from}} to {{to}} ({{gross}} gross, {{pct}}% fee).",
+      "noSuggestion": "No uncleared card days fit this amount ({{count}} uncleared days in the last two weeks). Enter the period and gross takings.",
+      "from": "Card days from",
+      "to": "Card days to",
+      "gross": "Gross card takings",
+      "fee": "Fee (gross − payout)",
+      "grossTooLow": "Gross takings can't be less than the payout.",
+      "submit": "Record payout and match",
+      "done": "Card payout recorded and matched",
+      "failed": "Could not record the card payout"
     }
   },
   "arAging": {

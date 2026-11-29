@@ -153,3 +153,58 @@ export function suggestMatches(
 
   return out;
 }
+
+/** One day of card takings still sitting in Card Settlements Receivable (1015). */
+export interface UnclearedCardDay {
+  date: string;
+  branchId: string | null;
+  gross: number;
+}
+
+export interface CardPayoutSuggestion {
+  branchId: string | null;
+  periodFrom: string;
+  periodTo: string;
+  gross: number;
+  fee: number;
+  feePct: number;
+}
+
+/**
+ * Which uncleared card days a payout of `net` on `payoutDate` covers: a run of consecutive days
+ * (one branch, or all branches together) ending on or before the payout, within `maxDays`, whose
+ * gross less the payout is a fee of at most feePct. Smallest fee wins.
+ */
+export function suggestCardPayout(net: number, payoutDate: string, days: UnclearedCardDay[], feePct = 0.03, maxDays = 7): CardPayoutSuggestion | null {
+  const target = cents(net);
+  if (target <= 0) return null;
+  const end = dayNum(payoutDate);
+  const eligible = days.filter((d) => cents(d.gross) > 0 && dayNum(d.date) <= end && end - dayNum(d.date) <= maxDays);
+  const groups = new Map<string, UnclearedCardDay[]>();
+  for (const d of eligible) {
+    groups.set(d.branchId ?? "", [...(groups.get(d.branchId ?? "") ?? []), d]);
+    groups.set("*", [...(groups.get("*") ?? []), d]);
+  }
+  let best: CardPayoutSuggestion | null = null;
+  for (const [key, list] of groups) {
+    const byDay = new Map<number, number>();
+    for (const d of list) byDay.set(dayNum(d.date), (byDay.get(dayNum(d.date)) ?? 0) + cents(d.gross));
+    const keys = [...byDay.keys()].sort((a, b) => a - b);
+    for (let i = 0; i < keys.length; i++) {
+      let gross = 0;
+      for (let j = i; j < keys.length; j++) {
+        if (j > i && keys[j] !== keys[j - 1] + 1) break;
+        gross += byDay.get(keys[j])!;
+        const fee = gross - target;
+        if (fee >= 0 && fee <= Math.round(gross * feePct) && (!best || fee < cents(best.fee))) {
+          const iso = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
+          best = {
+            branchId: key === "*" ? null : key || null, periodFrom: iso(keys[i]), periodTo: iso(keys[j]),
+            gross: gross / 100, fee: fee / 100, feePct: Math.round((fee / gross) * 10000) / 100,
+          };
+        }
+      }
+    }
+  }
+  return best;
+}

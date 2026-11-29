@@ -12,6 +12,7 @@ import { HttpError } from "../../lib/errors.js";
 import { closeModuleDb, moduleSql, withTestTransaction } from "../shared/db.js";
 import { reverseJournalEntry, voidJournalEntry } from "../ledger/ledger.service.js";
 import {
+  cardPayoutSuggestion, recordCardPayout,
   confirmExact, createAccount, createMatch, importStatement, ledgerLines, postFromLine, reconcile, reconciliation, setIgnored,
   statementLines, suggestions, undoMatch,
 } from "./bank.service.js";
@@ -302,5 +303,52 @@ test("a matched book entry can't be voided until the match is undone; reversing 
     await undoMatch(other.matchId!, fx!.restaurantId, as(fx!.ownerId));
     const v = await voidJournalEntry(other.entryId, { restaurantId: fx!.restaurantId, reason: "undo" }, as(fx!.ownerId));
     strictEqual(v.status, "voided");
+  });
+});
+
+test("card payout: suggests the uncleared card days and fee, records the deposit and matches the line", async (t) => {
+  if (!fx?.revenue) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const [acc] = await tx<{ clearing: string | null; fees: string | null }[]>`
+      select (select id from public.chart_of_accounts where tenant_id = ${fx!.tenantId} and account_code = '1015' and coalesce(is_active, true)) as clearing,
+             (select id from public.chart_of_accounts where tenant_id = ${fx!.tenantId} and account_code = '6620' and coalesce(is_active, true)) as fees`;
+    if (!acc.clearing || !acc.fees) return t.skip("fixture has no 1015/6620");
+    const { id } = await newBankAccount(tx);
+    // Two days of card takings in Card Settlements Receivable, as day-end posts them.
+    for (const [day, gross] of [["2026-05-10", 600], ["2026-05-11", 400]] as const) {
+      const ref = randomUUID();
+      await tx`insert into public.account_transactions (tenant_id, account_id, transaction_date, debit, description, reference_type, reference_id, created_by)
+               values (${fx!.tenantId}, ${acc.clearing}, ${day}, ${gross}, 'Card Sales (awaiting settlement)', 'sale', ${ref}, ${fx!.ownerId})`;
+      await tx`insert into public.account_transactions (tenant_id, account_id, transaction_date, credit, description, reference_type, reference_id, created_by)
+               values (${fx!.tenantId}, ${fx!.revenue}, ${day}, ${gross}, 'Card Sales', 'sale', ${ref}, ${fx!.ownerId})`;
+    }
+    await importStatement(id, { restaurantId: fx!.restaurantId, rows: [{ date: "2026-05-12", amount: 970, description: "MADA SETTLEMENT", reference: "STL-0512" }] }, as(fx!.ownerId));
+    const [line] = (await statementLines(id, { restaurantId: fx!.restaurantId }, as(fx!.ownerId))).lines;
+
+    const sug = await cardPayoutSuggestion(line.id, fx!.restaurantId, as(fx!.ownerId));
+    ok(sug.suggestion);
+    strictEqual(sug.suggestion!.gross, 1000);
+    strictEqual(sug.suggestion!.fee, 30);
+    strictEqual(sug.suggestion!.periodFrom, "2026-05-10");
+    strictEqual(sug.suggestion!.periodTo, "2026-05-11");
+
+    const clearingBefore = Number((await tx<{ b: string }[]>`select balance::text as b from public.chart_of_accounts where id = ${acc.clearing}`)[0].b);
+    const r = await recordCardPayout(line.id, {
+      restaurantId: fx!.restaurantId, gross: 1000, periodFrom: "2026-05-10", periodTo: "2026-05-11", branchId: sug.suggestion!.branchId,
+    }, as(fx!.ownerId));
+    strictEqual(r.fee, 30);
+    ok(r.matchId);
+    const clearingAfter = Number((await tx<{ b: string }[]>`select balance::text as b from public.chart_of_accounts where id = ${acc.clearing}`)[0].b);
+    strictEqual(clearingAfter, clearingBefore - 1000);
+    const [dep] = await tx<{ net: string; fee: string }[]>`select net_amount::text as net, fee_amount::text as fee from public.card_settlement_deposits where id = ${r.depositId}`;
+    strictEqual([Number(dep.net), Number(dep.fee)].join("/"), "970/30");
+    strictEqual((await statementLines(id, { restaurantId: fx!.restaurantId, status: "matched" }, as(fx!.ownerId))).lines.length, 1);
+
+    // Those days are now settled; the line can't be recorded twice.
+    await importStatement(id, { restaurantId: fx!.restaurantId, rows: [{ date: "2026-05-13", amount: 970, description: "MADA SETTLEMENT", reference: "STL-0513" }] }, as(fx!.ownerId));
+    const [next] = (await statementLines(id, { restaurantId: fx!.restaurantId }, as(fx!.ownerId))).lines;
+    strictEqual((await cardPayoutSuggestion(next.id, fx!.restaurantId, as(fx!.ownerId))).suggestion, null);
+    await rejects(recordCardPayout(line.id, { restaurantId: fx!.restaurantId, gross: 1000, periodFrom: "2026-05-10", periodTo: "2026-05-11" }, as(fx!.ownerId)), code("statement_line_taken"));
+    await rejects(recordCardPayout(next.id, { restaurantId: fx!.restaurantId, gross: 900, periodFrom: "2026-05-10", periodTo: "2026-05-11" }, as(fx!.ownerId)), code("gross_below_payout"));
   });
 });

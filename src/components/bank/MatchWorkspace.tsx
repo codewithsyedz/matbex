@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Link2, Loader2, EyeOff, Undo2, FilePlus2, Scale } from "lucide-react";
+import { Link2, Loader2, EyeOff, Undo2, FilePlus2, Scale, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/bank";
 import { SuggestionsStrip } from "./SuggestionsStrip";
 import { PostEntryDialog } from "./PostEntryDialog";
+import { CardPayoutDialog } from "./CardPayoutDialog";
 import { AccountPicker } from "./AccountPicker";
 
 const cents = (n: number) => Math.round(n * 100);
@@ -42,6 +43,7 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
   const [ignoring, setIgnoring] = useState<StatementLineRow | null>(null);
   const [reason, setReason] = useState("");
   const [posting, setPosting] = useState<StatementLineRow | null>(null);
+  const [payout, setPayout] = useState<StatementLineRow | null>(null);
   const [rule, setRule] = useState<MatchRule>("manual");
   const [diffOpen, setDiffOpen] = useState(false);
   const [diffAccount, setDiffAccount] = useState("");
@@ -180,6 +182,11 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
                 <div className={amountClass(l.amount)}>{money(l.amount)}</div>
                 {view === "unmatched" && !locked(l.txn_date) && (
                   <>
+                    {l.amount > 0 && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title={t("bankRec.card.title")} aria-label={t("bankRec.card.title")} onClick={() => setPayout(l)}>
+                        <CreditCard className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7" title={t("bankRec.post.title")} aria-label={t("bankRec.post.title")} onClick={() => setPosting(l)}>
                       <FilePlus2 className="h-4 w-4" />
                     </Button>
@@ -245,6 +252,7 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <CardPayoutDialog line={payout} restaurantId={restaurantId} onClose={() => setPayout(null)} onDone={refresh} />
       <PostEntryDialog line={posting} account={account} restaurantId={restaurantId} onClose={() => setPosting(null)} onDone={refresh} />
 
       <Dialog open={diffOpen} onOpenChange={setDiffOpen}>

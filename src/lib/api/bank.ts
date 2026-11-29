@@ -151,3 +151,21 @@ export async function getBankReconciliation(id: string, restaurantId: string, as
 export async function signOffBankReconciliation(id: string, input: { restaurantId: string; throughDate: string; statementBalance: number }) {
   return (await apiRequest<ReconciliationView & { reconciliationId: string }>(`/bank/accounts/${id}/reconcile`, { body: input })).data;
 }
+
+export interface CardPayoutSuggestion {
+  branchId: string | null;
+  periodFrom: string;
+  periodTo: string;
+  gross: number;
+  fee: number;
+  feePct: number;
+}
+
+export async function getCardPayoutSuggestion(lineId: string, restaurantId: string) {
+  return (await apiRequest<{ net: number; suggestion: CardPayoutSuggestion | null; unclearedDays: { date: string; branchId: string | null; gross: number }[] }>(
+    `/bank/statement-lines/${lineId}/card-payout?${qs({ restaurantId })}`)).data;
+}
+
+export async function recordCardPayout(lineId: string, input: { restaurantId: string; gross: number; periodFrom: string; periodTo: string; branchId?: string | null }) {
+  return (await apiRequest<{ depositId: string; matchId: string; gross: number; fee: number }>(`/bank/statement-lines/${lineId}/card-payout`, { body: input })).data;
+}

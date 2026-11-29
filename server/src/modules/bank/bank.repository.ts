@@ -250,6 +250,46 @@ export function bankRepository({ tx }: ServiceTx) {
       await tx`update public.bank_matches set undone_at = now(), undone_by = ${userId} where id = ${matchId}`;
     },
 
+    /**
+     * Card takings still in Card Settlements Receivable (1015), per day and branch, from `from` to
+     * `to`: card sale lines less days already covered by a recorded card settlement deposit.
+     */
+    async unclearedCardDays(tenantId: string, from: string, to: string) {
+      return tx<{ date: string; branch_id: string | null; gross: number }[]>`
+        select t.transaction_date::text as date, t.branch_id, round(sum(coalesce(t.debit, 0) - coalesce(t.credit, 0)), 2)::float8 as gross
+          from public.account_transactions t join public.chart_of_accounts c on c.id = t.account_id
+         where t.tenant_id = ${tenantId} and c.account_code = '1015' and not coalesce(t.is_voided, false)
+           and t.reference_type in ('sale', 'sale_reversal')
+           and t.transaction_date between ${from}::date and ${to}::date
+           and not exists (
+             select 1 from public.card_settlement_deposits d
+              where d.tenant_id = ${tenantId} and d.period_from is not null
+                and t.transaction_date between d.period_from and coalesce(d.period_to, d.period_from)
+                and (d.branch_id is null or d.branch_id is not distinct from t.branch_id))
+         group by 1, 2
+         having sum(coalesce(t.debit, 0) - coalesce(t.credit, 0)) > 0
+         order by 1`;
+    },
+
+    async profileTenant(userId: string) {
+      const [r] = await tx<{ tenant_id: string | null }[]>`select tenant_id from public.profiles where id = ${userId}`;
+      return r?.tenant_id ?? null;
+    },
+
+    /** Records the deposit with the existing card settlement flow; returns its bank (net) line. */
+    async postCardSettlement(p: {
+      date: string; gross: number; fee: number; branchId: string | null; bankAccountId: string; reference: string | null;
+      notes: string; periodFrom: string; periodTo: string;
+    }) {
+      const [{ id }] = await tx<{ id: string }[]>`
+        select public.post_card_settlement_deposit(${p.date}::date, ${p.gross}, ${p.fee}, ${p.branchId}::uuid, ${p.bankAccountId}::uuid,
+                                                  ${p.reference}, ${p.notes}, ${p.periodFrom}::date, ${p.periodTo}::date) as id`;
+      const [line] = await tx<{ id: string }[]>`
+        select t.id from public.card_settlement_deposits d join public.account_transactions t on t.batch_id = d.journal_batch_id
+         where d.id = ${id} and t.account_id = ${p.bankAccountId} and t.debit > 0`;
+      return { depositId: id, bankLineId: line?.id ?? null };
+    },
+
     async inputVatAccount(tenantId: string) {
       const [r] = await tx<{ id: string | null }[]>`select public.resolve_vat_account(${tenantId}::uuid, 'input') as id`;
       return r.id;
