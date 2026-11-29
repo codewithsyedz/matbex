@@ -113,6 +113,13 @@ export function ledgerRepository({ tx }: ServiceTx) {
       return r.n;
     },
 
+    /** How many of these lines are matched to a bank statement line (bank reconciliation). */
+    async bankMatchedCount(lineIds: string[]) {
+      const [r] = await tx<{ n: number }[]>`
+        select count(*)::int as n from public.bank_match_ledger_lines where ledger_line_id = any(${lineIds}::uuid[])`;
+      return r.n;
+    },
+
     /** Batch id of an existing live reversal of any of these lines. */
     async reversalOf(tenantId: string, lineIds: string[]) {
       const [r] = await tx<{ batch_id: string }[]>`

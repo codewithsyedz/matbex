@@ -8,7 +8,7 @@
  *   approval through submit_pending_journal_entry, which notifies owners and managers, and
  *   approve_journal_entry posts it later.
  * - Void: flags every line of the entry voided (flag-only, like every void in the ledger) while
- *   its period is open. Owner/manager only.
+ *   its period is open and no line is matched to a bank statement line. Owner/manager only.
  * - Reverse: posts a mirror entry (reference_type journal_entry_reversal, each line linked to the
  *   line it reverses) dated in an open period, for entries in a locked period or when the
  *   correction should show in the current month. Owner/manager only.
@@ -40,6 +40,7 @@ function mapDbError(e: unknown): never {
   }
   if (err.code === "42501" || /not authori[sz]ed|not allowed|only owners/i.test(msg)) throw forbidden(msg, "role_forbidden");
   if (/unbalanced|out of balance/i.test(msg)) throw badRequest(msg, "unbalanced");
+  if (/BANK_MATCHED/.test(msg)) throw conflict("This entry is matched to a bank statement line. Undo the bank match first, or reverse the entry.", "bank_matched");
   if (/immutable|cannot be edited|BRANCH_LINE_MISMATCH|REVERSAL_/i.test(msg)) throw conflict(msg, "ledger_rejected");
   throw e;
 }
@@ -156,6 +157,9 @@ export async function voidJournalEntry(id: string, input: VoidInput, claims: Cla
     const dates = [...new Set([batch.batch_date, ...lines.map((l) => l.transaction_date)])];
     for (const day of dates) {
       if (await repo.periodLocked(access.tenantId, input.restaurantId, day)) throw periodLocked(day);
+    }
+    if (await repo.bankMatchedCount(lines.map((l) => l.id))) {
+      throw conflict("This entry is matched to a bank statement line. Undo the bank match first, or reverse the entry.", "bank_matched");
     }
     try {
       await repo.voidLines(access.tenantId, lines.map((l) => l.id), claims.sub, reason);

@@ -1,6 +1,6 @@
 # Bank reconciliation v1
 
-Status: **phases 1 and 2 built (2026-11-29).** Phase 1 is on staging; phase 2 is not yet deployed. Phase 3 is still to do.
+Status: **phases 1 and 2 built (2026-11-29).** Phase 1 is on staging; phase 2 is not yet deployed. Phase 3 is partly done: a matched book entry can no longer be voided (database trigger `aac_guard_bank_matched_line_void`, and a 409 `bank_matched` from the ledger void route). Undo the match first, or reverse the entry. Still to do: bank presets (decision 2), the link to month-end close (UX sprint workstream B), and AI suggestions.
 
 Phase 2 as built:
 - **Suggestions:** `server/src/modules/bank/bank.matcher.ts`, a pure module with unit tests, applies rules 1–5 below. Each line is used at most once, and an ambiguous candidate (more than one on either side) gets no suggestion. Suggestions are computed when asked for (`GET /bank/accounts/:id/suggestions`), not by a worker task: volumes per account are small. `POST /bank/accounts/:id/confirm-exact` recomputes them on the server and confirms rules 1–3 in one transaction.

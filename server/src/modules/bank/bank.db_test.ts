@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { HttpError } from "../../lib/errors.js";
 import { closeModuleDb, moduleSql, withTestTransaction } from "../shared/db.js";
+import { reverseJournalEntry, voidJournalEntry } from "../ledger/ledger.service.js";
 import {
   confirmExact, createAccount, createMatch, importStatement, ledgerLines, postFromLine, reconcile, reconciliation, setIgnored,
   statementLines, suggestions, undoMatch,
@@ -275,5 +276,31 @@ test("accountant: a posted line waits for approval; posting the difference needs
       restaurantId: fx!.restaurantId, bankAccountId: id, statementLineIds: [transfer.id], ledgerLineIds: [book],
       adjustment: { accountId: fx!.other },
     }, as(acc)), code("adjustment_needs_owner"));
+  });
+});
+
+test("a matched book entry can't be voided until the match is undone; reversing still works", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const { id } = await newBankAccount(tx);
+    await importStatement(id, { restaurantId: fx!.restaurantId, rows: [{ date: "2026-03-25", amount: -60, description: "COURIER" }] }, as(fx!.ownerId));
+    const [line] = (await statementLines(id, { restaurantId: fx!.restaurantId }, as(fx!.ownerId))).lines;
+    const posted = await postFromLine(line.id, { restaurantId: fx!.restaurantId, accountId: fx!.other }, as(fx!.ownerId));
+    strictEqual(posted.status, "posted");
+
+    await rejects(voidJournalEntry(posted.entryId, { restaurantId: fx!.restaurantId, reason: "wrong account" }, as(fx!.ownerId)), code("bank_matched"));
+    // The database refuses it too, whatever path tries.
+    await tx`savepoint s`;
+    await rejects(tx`update public.account_transactions set is_voided = true where batch_id = ${posted.entryId}`, /BANK_MATCHED/);
+    await tx`rollback to savepoint s`;
+
+    const rev = await reverseJournalEntry(posted.entryId, { restaurantId: fx!.restaurantId, reason: "wrong account" }, as(fx!.ownerId));
+    strictEqual(rev.status, "posted");
+
+    await undoMatch(posted.matchId!, fx!.restaurantId, as(fx!.ownerId));
+    const other = await postFromLine(line.id, { restaurantId: fx!.restaurantId, accountId: fx!.other }, as(fx!.ownerId));
+    await undoMatch(other.matchId!, fx!.restaurantId, as(fx!.ownerId));
+    const v = await voidJournalEntry(other.entryId, { restaurantId: fx!.restaurantId, reason: "undo" }, as(fx!.ownerId));
+    strictEqual(v.status, "voided");
   });
 });
