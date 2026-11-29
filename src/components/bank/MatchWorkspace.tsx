@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Link2, Loader2, EyeOff, Undo2 } from "lucide-react";
+import { Link2, Loader2, EyeOff, Undo2, FilePlus2, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,11 +12,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useAuth } from "@/contexts/AuthContext";
 import {
-  ignoreStatementLine, listBankLedgerLines, listStatementLines, matchBankLines, undoBankMatch, unignoreStatementLine,
-  type BankAccountRow, type LedgerLineRow, type StatementLineRow,
+  confirmExactMatches, getMatchSuggestions, ignoreStatementLine, listBankLedgerLines, listStatementLines, matchBankLines,
+  undoBankMatch, unignoreStatementLine,
+  type BankAccountRow, type LedgerLineRow, type MatchRule, type MatchSuggestion, type StatementLineRow,
 } from "@/lib/api/bank";
+import { SuggestionsStrip } from "./SuggestionsStrip";
+import { PostEntryDialog } from "./PostEntryDialog";
+import { AccountPicker } from "./AccountPicker";
 
 const cents = (n: number) => Math.round(n * 100);
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
@@ -35,6 +41,13 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
   const [busy, setBusy] = useState(false);
   const [ignoring, setIgnoring] = useState<StatementLineRow | null>(null);
   const [reason, setReason] = useState("");
+  const [posting, setPosting] = useState<StatementLineRow | null>(null);
+  const [rule, setRule] = useState<MatchRule>("manual");
+  const [diffOpen, setDiffOpen] = useState(false);
+  const [diffAccount, setDiffAccount] = useState("");
+  const [diffMemo, setDiffMemo] = useState("");
+  const { isOwner, isManager } = useAuth();
+  const canPostDifference = isOwner || isManager;
 
   const stmtQ = useQuery({
     queryKey: ["bank-statement-lines", account.id, view],
@@ -43,6 +56,11 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
   const ledQ = useQuery({
     queryKey: ["bank-ledger-lines", account.id],
     queryFn: () => listBankLedgerLines(account.id, restaurantId, "unmatched"),
+    enabled: view === "unmatched",
+  });
+  const sugQ = useQuery({
+    queryKey: ["bank-suggestions", account.id],
+    queryFn: () => getMatchSuggestions(account.id, restaurantId),
     enabled: view === "unmatched",
   });
   const stmt = useMemo(() => stmtQ.data ?? [], [stmtQ.data]);
@@ -65,17 +83,19 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
   const refresh = () => {
     setStmtSel(new Set());
     setLedSel(new Set());
+    setRule("manual");
+    qc.invalidateQueries({ queryKey: ["bank-suggestions", account.id] });
     qc.invalidateQueries({ queryKey: ["bank-statement-lines", account.id] });
     qc.invalidateQueries({ queryKey: ["bank-ledger-lines", account.id] });
     qc.invalidateQueries({ queryKey: ["bank-accounts"] });
     qc.invalidateQueries({ queryKey: ["bank-reconciliation", account.id] });
   };
 
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
+  const run = async <T,>(fn: () => Promise<T>, ok: string | ((r: T) => string)) => {
     setBusy(true);
     try {
-      await fn();
-      toast.success(ok);
+      const r = await fn();
+      toast.success(typeof ok === "function" ? ok(r) : ok);
       refresh();
     } catch (e) {
       toast.error((e as Error).message);
@@ -84,7 +104,14 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
     }
   };
 
+  const review = (sug: MatchSuggestion) => {
+    setStmtSel(new Set(sug.statementLineIds));
+    setLedSel(new Set(sug.ledgerLineIds));
+    setRule(sug.rule);
+  };
+
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string) => {
+    setRule("manual");
     const next = new Set(set);
     if (next.has(id)) next.delete(id); else next.add(id);
     setter(next);
@@ -108,15 +135,30 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
             <span>{t("bankRec.match.selectedBooks")}: <b className="tabular-nums">{money(ledTotal)}</b></span>
             <Badge variant={diff === 0 ? "secondary" : "destructive"} className="tabular-nums">{t("bankRec.match.difference")}: {money(diff)}</Badge>
             <Button size="sm" disabled={!canMatch || busy} onClick={() => run(
-              () => matchBankLines({ restaurantId, bankAccountId: account.id, statementLineIds: [...stmtSel], ledgerLineIds: [...ledSel] }),
+              () => matchBankLines({ restaurantId, bankAccountId: account.id, statementLineIds: [...stmtSel], ledgerLineIds: [...ledSel], rule }),
               t("bankRec.match.done"),
             )}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin me-1" /> : <Link2 className="h-4 w-4 me-1" />}
               {t("bankRec.match.match")}
             </Button>
+            {canPostDifference && stmtSel.size > 0 && diff !== 0 && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => { setDiffMemo(""); setDiffOpen(true); }}>
+                <Scale className="h-4 w-4 me-1" />{t("bankRec.diff.button")}
+              </Button>
+            )}
           </div>
         )}
       </div>
+
+      {view === "unmatched" && (
+        <SuggestionsStrip
+          suggestions={sugQ.data ?? []}
+          statement={stmt}
+          busy={busy}
+          onReview={review}
+          onConfirmExact={() => run(() => confirmExactMatches(account.id, restaurantId), (r) => t("bankRec.sug.confirmed", { count: r.matched }))}
+        />
+      )}
 
       <div className={`grid gap-4 ${view === "unmatched" ? "lg:grid-cols-2" : ""}`}>
         <Card>
@@ -137,9 +179,14 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
                 </div>
                 <div className={amountClass(l.amount)}>{money(l.amount)}</div>
                 {view === "unmatched" && !locked(l.txn_date) && (
-                  <Button variant="ghost" size="icon" className="h-7 w-7" title={t("bankRec.match.ignore")} onClick={() => { setIgnoring(l); setReason(""); }}>
-                    <EyeOff className="h-4 w-4" />
-                  </Button>
+                  <>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title={t("bankRec.post.title")} aria-label={t("bankRec.post.title")} onClick={() => setPosting(l)}>
+                      <FilePlus2 className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title={t("bankRec.match.ignore")} aria-label={t("bankRec.match.ignore")} onClick={() => { setIgnoring(l); setReason(""); }}>
+                      <EyeOff className="h-4 w-4" />
+                    </Button>
+                  </>
                 )}
                 {view === "ignored" && !locked(l.txn_date) && (
                   <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => unignoreStatementLine(l.id, restaurantId), t("bankRec.match.unignored"))}>
@@ -195,6 +242,34 @@ export function MatchWorkspace({ restaurantId, account }: { restaurantId: string
               await run(() => ignoreStatementLine(line.id, restaurantId, reason.trim()), t("bankRec.match.ignoredDone"));
               setIgnoring(null);
             }}>{t("bankRec.match.ignore")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <PostEntryDialog line={posting} account={account} restaurantId={restaurantId} onClose={() => setPosting(null)} onDone={refresh} />
+
+      <Dialog open={diffOpen} onOpenChange={setDiffOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{t("bankRec.diff.title")}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {t(diff < 0 ? "bankRec.diff.helpLess" : "bankRec.diff.helpMore", { amount: money(Math.abs(diff)) })}
+          </p>
+          <div className="space-y-1.5">
+            <Label>{t("bankRec.diff.account")}</Label>
+            <AccountPicker value={diffAccount} onChange={setDiffAccount} excludeId={account.account_id} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>{t("bankRec.post.memo")}</Label>
+            <Input value={diffMemo} onChange={(e) => setDiffMemo(e.target.value)} placeholder={t("bankRec.diff.memoPlaceholder")} maxLength={300} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDiffOpen(false)}>{t("common.cancel")}</Button>
+            <Button disabled={busy || !diffAccount} onClick={async () => {
+              await run(() => matchBankLines({
+                restaurantId, bankAccountId: account.id, statementLineIds: [...stmtSel], ledgerLineIds: [...ledSel], rule,
+                adjustment: { accountId: diffAccount, description: diffMemo.trim() || null },
+              }), t("bankRec.diff.done"));
+              setDiffOpen(false);
+            }}>{t("bankRec.diff.submit", { amount: money(Math.abs(diff)) })}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

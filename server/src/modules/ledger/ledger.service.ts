@@ -18,13 +18,13 @@
  */
 import { badRequest, forbidden, HttpError, notFound } from "../../lib/errors.js";
 import type { DbClaims } from "../../db.js";
-import { inServiceTx } from "../shared/db.js";
+import { inServiceTx, type ServiceTx } from "../shared/db.js";
 import { requireRestaurantRole } from "../shared/access.js";
 import { ledgerRepository } from "./ledger.repository.js";
 import type { CreateJournalInput, JournalEntryResult, ReverseInput, VoidInput } from "./ledger.schema.js";
 import { roundMoney, sumMoney } from "../../../../src/lib/vatInclusive.ts";
 
-type Claims = DbClaims & { sub: string };
+export type Claims = DbClaims & { sub: string };
 const conflict = (msg: string, code: string, details?: unknown) => new HttpError(409, msg, code, details);
 const periodLocked = (day: string) =>
   conflict(`The period containing ${day} is locked. Reverse the entry in an open period instead.`, "period_locked", { date: day });
@@ -61,51 +61,65 @@ export function normalizeLines(lines: CreateJournalInput["lines"]) {
   return { lines: out, totalDebit };
 }
 
-export async function createJournalEntry(input: CreateJournalInput, claims: Claims): Promise<JournalEntryResult> {
+export interface PostedJournal extends JournalEntryResult {
+  /** The posted ledger lines (empty when the entry is pending approval). */
+  lineIds: string[];
+}
+
+/**
+ * Posts (owner/manager) or submits for approval (accountant) a manual entry inside the caller's
+ * transaction. `tenantId` must come from requireRestaurantRole for `input.restaurantId`; the
+ * caller is responsible for the role check. Used by createJournalEntry and by other modules that
+ * post an entry as part of their own transaction (bank reconciliation).
+ */
+export async function postJournalInTx(t: ServiceTx, claims: Claims, tenantId: string, input: CreateJournalInput): Promise<PostedJournal> {
   const { lines, totalDebit } = normalizeLines(input.lines);
   const description = input.description.trim();
   if (!description) throw badRequest("A description is required", "description_required");
   const entryType = input.entryType ?? "adjustment";
   const branchId = input.branchId ?? null;
+  const repo = ledgerRepository(t);
 
-  return inServiceTx(claims, async (t) => {
-    const repo = ledgerRepository(t);
-    const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, ["owner", "manager", "accountant"]);
-    const tenantId = access.tenantId;
+  const bad = await repo.invalidAccounts(tenantId, [...new Set(lines.map((l) => l.accountId))]);
+  if (bad.length) throw new HttpError(400, "One or more accounts are not active accounts of this business", "account_invalid", { accountIds: bad });
+  if (branchId) {
+    if (!(await repo.branchInTenant(tenantId, branchId))) throw forbidden("Branch does not belong to this business", "branch_forbidden");
+    if (!(await repo.canAccessBranch(branchId))) throw forbidden("You do not have access to this branch", "branch_forbidden");
+  }
+  if (await repo.periodLocked(tenantId, input.restaurantId, input.date)) {
+    throw conflict(`The period containing ${input.date} is locked. Choose a date in an open period.`, "period_locked", { date: input.date });
+  }
 
-    const bad = await repo.invalidAccounts(tenantId, [...new Set(lines.map((l) => l.accountId))]);
-    if (bad.length) throw new HttpError(400, "One or more accounts are not active accounts of this business", "account_invalid", { accountIds: bad });
-    if (branchId) {
-      if (!(await repo.branchInTenant(tenantId, branchId))) throw forbidden("Branch does not belong to this business", "branch_forbidden");
-      if (!(await repo.canAccessBranch(branchId))) throw forbidden("You do not have access to this branch", "branch_forbidden");
-    }
-    if (await repo.periodLocked(tenantId, input.restaurantId, input.date)) {
-      throw conflict(`The period containing ${input.date} is locked. Choose a date in an open period.`, "period_locked", { date: input.date });
-    }
-
-    try {
-      if (await repo.canApprove(claims.sub, tenantId)) {
-        const id = await repo.insertPostedBatch({
-          tenantId, date: input.date, description, referenceNumber: input.referenceNumber ?? null, entryType, branchId, userId: claims.sub,
-        });
-        await repo.insertLines(lines.map((l) => ({
-          tenantId, accountId: l.accountId, date: input.date, debit: l.debit, credit: l.credit,
-          description: l.description ?? description, referenceType: "journal_entry", referenceId: id, batchId: id,
-          branchId, userId: claims.sub,
-        })));
-        return { id, status: "posted", date: input.date, totalDebit, lineCount: lines.length };
-      }
-
-      // Accountant: the approval queue (submit_pending_journal_entry checks the business allows it).
-      if ((await repo.profileTenant(claims.sub)) !== tenantId) throw forbidden("Switch to this business to submit entries", "tenant_mismatch");
-      const id = await repo.submitPending({
-        description, entryType, date: input.date, referenceNumber: input.referenceNumber ?? null, branchId,
-        lines: lines.map((l) => ({ account_id: l.accountId, debit: l.debit, credit: l.credit, description: l.description })),
+  try {
+    if (await repo.canApprove(claims.sub, tenantId)) {
+      const id = await repo.insertPostedBatch({
+        tenantId, date: input.date, description, referenceNumber: input.referenceNumber ?? null, entryType, branchId, userId: claims.sub,
       });
-      return { id, status: "pending", date: input.date, totalDebit, lineCount: lines.length };
-    } catch (e) {
-      mapDbError(e);
+      const lineIds = await repo.insertLines(lines.map((l) => ({
+        tenantId, accountId: l.accountId, date: input.date, debit: l.debit, credit: l.credit,
+        description: l.description ?? description, referenceType: "journal_entry", referenceId: id, batchId: id,
+        branchId, userId: claims.sub,
+      })));
+      return { id, status: "posted", date: input.date, totalDebit, lineCount: lines.length, lineIds };
     }
+
+    // Accountant: the approval queue (submit_pending_journal_entry checks the business allows it).
+    if ((await repo.profileTenant(claims.sub)) !== tenantId) throw forbidden("Switch to this business to submit entries", "tenant_mismatch");
+    const id = await repo.submitPending({
+      description, entryType, date: input.date, referenceNumber: input.referenceNumber ?? null, branchId,
+      lines: lines.map((l) => ({ account_id: l.accountId, debit: l.debit, credit: l.credit, description: l.description })),
+    });
+    return { id, status: "pending", date: input.date, totalDebit, lineCount: lines.length, lineIds: [] };
+  } catch (e) {
+    mapDbError(e);
+  }
+}
+
+export async function createJournalEntry(input: CreateJournalInput, claims: Claims): Promise<JournalEntryResult> {
+  return inServiceTx(claims, async (t) => {
+    const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, ["owner", "manager", "accountant"]);
+    const { lineIds: _lineIds, ...result } = await postJournalInTx(t, claims, access.tenantId, input);
+    return result;
   });
 }
 

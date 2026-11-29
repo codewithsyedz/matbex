@@ -1,6 +1,8 @@
 /**
- * Bank reconciliation, phase 1 (docs/plans/bank-reconciliation.md). Each call runs in one
- * transaction. Nothing here writes the ledger.
+ * Bank reconciliation, phases 1–2 (docs/plans/bank-reconciliation.md). Each call runs in one
+ * transaction. Ledger entries are posted only through the ledger module (postJournalInTx): the
+ * difference when matching (owner/manager) and an entry posted from a statement line (accountants'
+ * go to the approval queue).
  *
  * - A bank account links one cash-or-bank chart account. Its statement starts at openingDate with
  *   openingBalance; ledger lines before that date are history and are not matched.
@@ -15,14 +17,17 @@
  *   outstanding book entries = book balance. Afterwards nothing dated on or before that date can
  *   be matched, unmatched or ignored.
  */
-import { badRequest, HttpError, notFound } from "../../lib/errors.js";
+import { badRequest, forbidden, HttpError, notFound } from "../../lib/errors.js";
 import type { DbClaims } from "../../db.js";
 import { inServiceTx, type ServiceTx } from "../shared/db.js";
 import { requireRestaurantRole, type RestaurantRole } from "../shared/access.js";
 import { bankRepository, type BankAccount } from "./bank.repository.js";
 import { fingerprintRows } from "./bank.fingerprint.js";
+import { suggestMatches } from "./bank.matcher.js";
+import { ledgerRepository } from "../ledger/ledger.repository.js";
+import { postJournalInTx } from "../ledger/ledger.service.js";
 import type {
-  CreateAccountInput, IgnoreInput, ImportInput, LinesQuery, MatchInput, ReconcileInput, UpdateAccountInput,
+  CreateAccountInput, IgnoreInput, ImportInput, LinesQuery, MatchInput, PostFromLineInput, ReconcileInput, UpdateAccountInput,
 } from "./bank.schema.js";
 import { roundMoney, sumMoney } from "../../../../src/lib/vatInclusive.ts";
 
@@ -145,44 +150,159 @@ export async function ledgerLines(id: string, q: LinesQuery, claims: Claims) {
   });
 }
 
+/** Validates and records a match inside the caller's transaction (account row already locked). */
+async function matchInTx(
+  repo: ReturnType<typeof bankRepository>, account: BankAccount, tenantId: string, userId: string,
+  statementLineIds: string[], ledgerIds: string[], note: string | null, rule: string,
+) {
+  const stmt = await repo.statementLines(account.id, { status: "all", ids: statementLineIds, lock: true });
+  if (stmt.length !== statementLineIds.length) throw notFound("Statement line not found on this bank account", "statement_line_not_found");
+  if (stmt.some((l) => l.status !== "unmatched")) throw conflict("A statement line is already matched or ignored", "statement_line_taken");
+  const ledger = ledgerIds.length ? await repo.ledgerLines(tenantId, account.account_id, account.opening_date, { status: "all", ids: ledgerIds }) : [];
+  if (ledger.length !== ledgerIds.length) {
+    throw notFound("Book entry not found on this bank's account (voided, another account, or before the opening date)", "ledger_line_not_found");
+  }
+  if (ledger.some((l) => l.match_id)) throw conflict("A book entry is already matched", "ledger_line_taken");
+  for (const day of [...stmt.map((l) => l.txn_date), ...ledger.map((l) => l.transaction_date)]) {
+    if (!afterReconciled(account, day)) throw inReconciledPeriod(account.reconciled_through!);
+  }
+
+  const statementTotal = sumMoney(stmt.map((l) => l.amount));
+  const ledgerTotal = sumMoney(ledger.map((l) => l.amount));
+  if (statementTotal !== ledgerTotal) {
+    throw new HttpError(400, `Statement lines (${statementTotal.toFixed(2)}) and book entries (${ledgerTotal.toFixed(2)}) must total the same`,
+      "totals_differ", { statementTotal, ledgerTotal, difference: roundMoney(statementTotal - ledgerTotal) });
+  }
+
+  const matchId = await repo.insertMatch({
+    tenantId, bankAccountId: account.id, statementTotal, ledgerTotal, note, rule,
+    snapshot: { statementLineIds: stmt.map((l) => l.id), ledgerLineIds: ledger.map((l) => l.id) }, userId,
+  });
+  try {
+    await repo.attachLedgerLines(tenantId, matchId, ledger.map((l) => l.id));
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") throw conflict("A book entry is already matched", "ledger_line_taken");
+    throw e;
+  }
+  await repo.setStatementStatus(stmt.map((l) => l.id), "matched", { matchId, userId });
+  return { matchId, statementTotal, statementLines: stmt.length, ledgerLines: ledger.length };
+}
+
 export async function createMatch(input: MatchInput, claims: Claims) {
-  const ledgerIds = input.ledgerLineIds ?? [];
   return inServiceTx(claims, async (t) => {
     const repo = bankRepository(t);
     const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, BANK_ROLES);
     const account = await loadAccount(repo, access.tenantId, input.bankAccountId, true);
+    const ledgerIds = [...(input.ledgerLineIds ?? [])];
+    let adjustmentEntryId: string | null = null;
 
-    const stmt = await repo.statementLines(account.id, { status: "all", ids: input.statementLineIds, lock: true });
-    if (stmt.length !== input.statementLineIds.length) throw notFound("Statement line not found on this bank account", "statement_line_not_found");
-    if (stmt.some((l) => l.status !== "unmatched")) throw conflict("A statement line is already matched or ignored", "statement_line_taken");
-    const ledger = ledgerIds.length ? await repo.ledgerLines(access.tenantId, account.account_id, account.opening_date, { status: "all", ids: ledgerIds }) : [];
-    if (ledger.length !== ledgerIds.length) {
-      throw notFound("Book entry not found on this bank's account (voided, another account, or before the opening date)", "ledger_line_not_found");
-    }
-    if (ledger.some((l) => l.match_id)) throw conflict("A book entry is already matched", "ledger_line_taken");
-    for (const day of [...stmt.map((l) => l.txn_date), ...ledger.map((l) => l.transaction_date)]) {
-      if (!afterReconciled(account, day)) throw inReconciledPeriod(account.reconciled_through!);
+    if (input.adjustment) {
+      // Post the difference (e.g. the card fee kept from a payout) and match it with the rest.
+      if (!(await ledgerRepository(t).canApprove(claims.sub, access.tenantId))) {
+        throw forbidden("Only an owner or manager can post the difference while matching. Match without it, or ask them.", "adjustment_needs_owner");
+      }
+      if (input.adjustment.accountId === account.account_id) throw badRequest("Choose another account for the difference", "adjustment_account_invalid");
+      const stmt = await repo.statementLines(account.id, { status: "all", ids: input.statementLineIds });
+      if (stmt.length !== input.statementLineIds.length) throw notFound("Statement line not found on this bank account", "statement_line_not_found");
+      const books = ledgerIds.length ? await repo.ledgerLines(access.tenantId, account.account_id, account.opening_date, { status: "all", ids: ledgerIds }) : [];
+      const difference = roundMoney(sumMoney(stmt.map((l) => l.amount)) - sumMoney(books.map((l) => l.amount)));
+      if (difference === 0) throw badRequest("There is no difference to post", "no_difference");
+      const date = stmt.map((l) => l.txn_date).sort().at(-1)!;
+      if (!afterReconciled(account, date)) throw inReconciledPeriod(account.reconciled_through!);
+      const amount = Math.abs(difference);
+      const posted = await postJournalInTx(t, claims, access.tenantId, {
+        restaurantId: input.restaurantId, date, entryType: "adjustment", branchId: account.branch_id,
+        description: input.adjustment.description?.trim() || `Bank difference on ${account.name} statement (${date})`,
+        lines: [
+          { accountId: account.account_id, debit: difference > 0 ? amount : null, credit: difference < 0 ? amount : null },
+          { accountId: input.adjustment.accountId, debit: difference < 0 ? amount : null, credit: difference > 0 ? amount : null },
+        ],
+      });
+      adjustmentEntryId = posted.id;
+      ledgerIds.push(posted.lineIds[0]);
     }
 
-    const statementTotal = sumMoney(stmt.map((l) => l.amount));
-    const ledgerTotal = sumMoney(ledger.map((l) => l.amount));
-    if (statementTotal !== ledgerTotal) {
-      throw new HttpError(400, `Statement lines (${statementTotal.toFixed(2)}) and book entries (${ledgerTotal.toFixed(2)}) must total the same`,
-        "totals_differ", { statementTotal, ledgerTotal, difference: roundMoney(statementTotal - ledgerTotal) });
+    const result = await matchInTx(repo, account, access.tenantId, claims.sub, input.statementLineIds, ledgerIds,
+      input.note?.trim() || null, input.rule ?? "manual");
+    return { ...result, adjustmentEntryId };
+  });
+}
+
+async function unmatchedForSuggestions(repo: ReturnType<typeof bankRepository>, tenantId: string, account: BankAccount) {
+  const from = account.reconciled_through ? addDay(account.reconciled_through) : undefined;
+  const [stmt, ledger] = await Promise.all([
+    repo.statementLines(account.id, { status: "unmatched", from }),
+    repo.ledgerLines(tenantId, account.account_id, account.opening_date, { status: "unmatched", from }),
+  ]);
+  return { stmt, ledger };
+}
+const addDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+export async function suggestions(id: string, restaurantId: string, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    const repo = bankRepository(t);
+    const access = await requireRestaurantRole(t.tx, claims.sub, restaurantId, BANK_ROLES);
+    const account = await loadAccount(repo, access.tenantId, id);
+    const { stmt, ledger } = await unmatchedForSuggestions(repo, access.tenantId, account);
+    return { suggestions: suggestMatches(stmt, ledger) };
+  });
+}
+
+/** Confirms every exact suggestion (rules 1–3: same amount, unique) in one transaction. */
+export async function confirmExact(id: string, restaurantId: string, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    const repo = bankRepository(t);
+    const access = await requireRestaurantRole(t.tx, claims.sub, restaurantId, BANK_ROLES);
+    const account = await loadAccount(repo, access.tenantId, id, true);
+    const { stmt, ledger } = await unmatchedForSuggestions(repo, access.tenantId, account);
+    const exact = suggestMatches(stmt, ledger).filter((s) => s.exact);
+    for (const s of exact) {
+      await matchInTx(repo, account, access.tenantId, claims.sub, s.statementLineIds, s.ledgerLineIds, null, s.rule);
+    }
+    return { matched: exact.length };
+  });
+}
+
+/**
+ * Posts the entry a statement line is missing from the books (bank charges, a transfer, a refund)
+ * and matches it. An accountant's entry goes to the approval queue instead; the line stays
+ * unmatched until it is approved and matched.
+ */
+export async function postFromLine(lineId: string, input: PostFromLineInput, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    const repo = bankRepository(t);
+    const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, BANK_ROLES);
+    const line = await repo.statementLine(access.tenantId, lineId);
+    if (!line) throw notFound("Statement line not found", "statement_line_not_found");
+    const account = await loadAccount(repo, access.tenantId, line.bank_account_id, true);
+    if (!afterReconciled(account, line.txn_date)) throw inReconciledPeriod(account.reconciled_through!);
+    if (line.status !== "unmatched") throw conflict("Only an unmatched line can be posted", "statement_line_taken");
+    if (input.accountId === account.account_id) throw badRequest("Choose the other side of the entry, not the bank account", "account_invalid");
+
+    const [full] = await repo.statementLines(account.id, { status: "all", ids: [lineId] });
+    const gross = Math.abs(full.amount);
+    const out = full.amount < 0;
+    if (input.vatIncluded && !out) throw badRequest("VAT can only be split out of money paid out", "vat_money_in");
+    const lines: { accountId: string; debit: number | null; credit: number | null }[] = [
+      { accountId: account.account_id, debit: out ? null : gross, credit: out ? gross : null },
+    ];
+    if (input.vatIncluded) {
+      const vatAccount = await repo.inputVatAccount(access.tenantId);
+      if (!vatAccount) throw badRequest("This business has no input VAT account (1180)", "no_input_vat_account");
+      const vat = roundMoney((gross * 15) / 115);
+      lines.push({ accountId: input.accountId, debit: roundMoney(gross - vat), credit: null }, { accountId: vatAccount, debit: vat, credit: null });
+    } else {
+      lines.push({ accountId: input.accountId, debit: out ? gross : null, credit: out ? null : gross });
     }
 
-    const matchId = await repo.insertMatch({
-      tenantId: access.tenantId, bankAccountId: account.id, statementTotal, ledgerTotal, note: input.note?.trim() || null,
-      snapshot: { statementLineIds: stmt.map((l) => l.id), ledgerLineIds: ledger.map((l) => l.id) }, userId: claims.sub,
+    const posted = await postJournalInTx(t, claims, access.tenantId, {
+      restaurantId: input.restaurantId, date: full.txn_date, entryType: "adjustment", branchId: account.branch_id,
+      referenceNumber: full.reference, description: input.description?.trim() || full.description || `Bank statement line ${full.txn_date}`,
+      lines,
     });
-    try {
-      await repo.attachLedgerLines(access.tenantId, matchId, ledger.map((l) => l.id));
-    } catch (e) {
-      if ((e as { code?: string }).code === "23505") throw conflict("A book entry is already matched", "ledger_line_taken");
-      throw e;
-    }
-    await repo.setStatementStatus(stmt.map((l) => l.id), "matched", { matchId, userId: claims.sub });
-    return { matchId, statementTotal, statementLines: stmt.length, ledgerLines: ledger.length };
+    if (posted.status === "pending") return { status: "pending" as const, entryId: posted.id, matchId: null };
+    const m = await matchInTx(repo, account, access.tenantId, claims.sub, [lineId], [posted.lineIds[0]], null, "posted_from_line");
+    return { status: "posted" as const, entryId: posted.id, matchId: m.matchId };
   });
 }
 

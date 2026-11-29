@@ -3930,6 +3930,46 @@
       "signed": "Reconciled through {{date}}",
       "signOffButton": "Sign off through {{date}}",
       "signOffHelp": "After sign-off, nothing on or before this date can be matched, unmatched or ignored."
+    },
+    "post": {
+      "title": "Post entry",
+      "chooseAccount": "Choose an account",
+      "descriptionOut": "This money left the bank but isn't in the books yet (e.g. a bank charge). Post it and it is matched.",
+      "descriptionIn": "This money came into the bank but isn't in the books yet (e.g. a refund or a transfer in). Post it and it is matched.",
+      "accountOut": "What was it for? (expense or other account)",
+      "accountIn": "Where did it come from? (income or other account)",
+      "memo": "Description",
+      "vat": "Amount includes 15% VAT",
+      "vatHelp": "Posts {{net}} to the account and {{vat}} to input VAT (1180).",
+      "approvalHelp": "Accountants' entries go to the approval queue; the line is matched after approval.",
+      "submit": "Post and match",
+      "done": "Entry posted and matched",
+      "pending": "Entry sent for approval; match the line once it is approved",
+      "failed": "Could not post the entry"
+    },
+    "sug": {
+      "title": "{{count}} suggested matches",
+      "confirmExact": "Confirm {{count}} exact",
+      "confirmed": "{{count}} matches confirmed",
+      "reference": "Statement mentions {{reference}}",
+      "sameDay": "Same amount, same day",
+      "window": "Same amount, {{count}} day(s) apart",
+      "cardPayout": "Card sales of {{count}} day(s) less {{fee}} fees ({{pct}}%)",
+      "name": "Same amount, both mention \"{{word}}\"",
+      "books": "{{count}} book entries",
+      "exact": "Exact",
+      "check": "Check",
+      "review": "Review"
+    },
+    "diff": {
+      "button": "Match + post difference",
+      "title": "Match and post the difference",
+      "helpLess": "The bank shows {{amount}} less than the books (often card or bank fees). Post it to:",
+      "helpMore": "The bank shows {{amount}} more than the books. Post it to:",
+      "account": "Account for the difference",
+      "memoPlaceholder": "e.g. Card processing fees",
+      "submit": "Post {{amount}} and match",
+      "done": "Difference posted and matched"
     }
   }
 }

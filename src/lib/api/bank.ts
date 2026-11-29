@@ -100,8 +100,36 @@ export async function listBankLedgerLines(id: string, restaurantId: string, stat
   return (await apiRequest<{ lines: LedgerLineRow[] }>(`/bank/accounts/${id}/ledger-lines?${qs({ restaurantId, status, from, to })}`)).data.lines;
 }
 
-export async function matchBankLines(input: { restaurantId: string; bankAccountId: string; statementLineIds: string[]; ledgerLineIds: string[]; note?: string | null }) {
-  return (await apiRequest<{ matchId: string }>("/bank/matches", { body: input })).data;
+export type MatchRule = "manual" | "reference" | "same_day" | "window" | "card_payout" | "name";
+
+export interface MatchSuggestion {
+  rule: Exclude<MatchRule, "manual">;
+  exact: boolean;
+  statementLineIds: string[];
+  ledgerLineIds: string[];
+  statementTotal: number;
+  ledgerTotal: number;
+  difference: number;
+  reason: { days?: number; word?: string; reference?: string; days_covered?: number; fee_pct?: number };
+}
+
+export async function matchBankLines(input: {
+  restaurantId: string; bankAccountId: string; statementLineIds: string[]; ledgerLineIds: string[]; note?: string | null;
+  rule?: MatchRule; adjustment?: { accountId: string; description?: string | null };
+}) {
+  return (await apiRequest<{ matchId: string; adjustmentEntryId: string | null }>("/bank/matches", { body: input })).data;
+}
+
+export async function getMatchSuggestions(id: string, restaurantId: string) {
+  return (await apiRequest<{ suggestions: MatchSuggestion[] }>(`/bank/accounts/${id}/suggestions?${qs({ restaurantId })}`)).data.suggestions;
+}
+
+export async function confirmExactMatches(id: string, restaurantId: string) {
+  return (await apiRequest<{ matched: number }>(`/bank/accounts/${id}/confirm-exact`, { body: { restaurantId } })).data;
+}
+
+export async function postEntryFromStatementLine(lineId: string, input: { restaurantId: string; accountId: string; description?: string | null; vatIncluded?: boolean }) {
+  return (await apiRequest<{ status: "posted" | "pending"; entryId: string; matchId: string | null }>(`/bank/statement-lines/${lineId}/post`, { body: input })).data;
 }
 
 export async function undoBankMatch(matchId: string, restaurantId: string) {

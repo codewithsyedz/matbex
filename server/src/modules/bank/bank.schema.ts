@@ -11,6 +11,9 @@
  *   POST  /api/v1/bank/matches                                      match statement and ledger lines
  *   POST  /api/v1/bank/matches/:id/undo
  *   POST  /api/v1/bank/statement-lines/:id/ignore | /unignore
+ *   GET   /api/v1/bank/accounts/:id/suggestions?restaurantId=          suggested matches (phase 2)
+ *   POST  /api/v1/bank/accounts/:id/confirm-exact                    confirm every exact suggestion
+ *   POST  /api/v1/bank/statement-lines/:id/post                      post the missing entry, then match it
  *   GET   /api/v1/bank/accounts/:id/reconciliation?restaurantId=&asOf=
  *   POST  /api/v1/bank/accounts/:id/reconcile                       sign off through a date
  *
@@ -149,6 +152,14 @@ export const matchBody = {
     statementLineIds: { type: "array", minItems: 1, maxItems: 100, uniqueItems: true, items: uuid },
     ledgerLineIds: { type: "array", maxItems: 200, uniqueItems: true, items: uuid },
     note: text(500),
+    rule: { type: "string", enum: ["manual", "reference", "same_day", "window", "card_payout", "name"] },
+    /** Post the difference (statement − books) to this account and include it in the match, e.g. card fees. */
+    adjustment: {
+      type: "object",
+      additionalProperties: false,
+      required: ["accountId"],
+      properties: { accountId: uuid, description: text(300) },
+    },
   },
 } as const;
 export interface MatchInput {
@@ -157,6 +168,28 @@ export interface MatchInput {
   statementLineIds: string[];
   ledgerLineIds?: string[];
   note?: string | null;
+  rule?: "manual" | "reference" | "same_day" | "window" | "card_payout" | "name";
+  adjustment?: { accountId: string; description?: string | null };
+}
+
+export const postFromLineBody = {
+  type: "object",
+  additionalProperties: false,
+  required: ["restaurantId", "accountId"],
+  properties: {
+    restaurantId: uuid,
+    /** The other side of the entry: an expense, income, transfer or liability account. */
+    accountId: uuid,
+    description: text(300),
+    /** Money out only: the amount includes 15% VAT, posted to input VAT (1180). */
+    vatIncluded: { type: "boolean" },
+  },
+} as const;
+export interface PostFromLineInput {
+  restaurantId: string;
+  accountId: string;
+  description?: string | null;
+  vatIncluded?: boolean;
 }
 
 export const restaurantBody = {

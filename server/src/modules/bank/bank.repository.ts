@@ -41,6 +41,7 @@ export interface LedgerLine {
   transaction_date: string;
   description: string | null;
   reference_type: string | null;
+  batch_reference: string | null;
   debit: number | null;
   credit: number | null;
   amount: number;
@@ -182,9 +183,10 @@ export function bankRepository({ tx }: ServiceTx) {
         select t.id, t.transaction_date::text as transaction_date, t.description, t.reference_type,
                t.debit::float8 as debit, t.credit::float8 as credit,
                (coalesce(t.debit, 0) - coalesce(t.credit, 0))::float8 as amount,
-               e.entry_number::int as entry_number, m.match_id
+               e.entry_number::int as entry_number, m.match_id, b.reference_number as batch_reference
           from public.account_transactions t
           left join public.journal_entries e on e.id = t.entry_id
+          left join public.journal_entry_batches b on b.id = t.batch_id
           left join public.bank_match_ledger_lines m on m.ledger_line_id = t.id
          where t.tenant_id = ${tenantId} and t.account_id = ${accountId}
            and not coalesce(t.is_voided, false)
@@ -198,11 +200,11 @@ export function bankRepository({ tx }: ServiceTx) {
 
     async insertMatch(m: {
       tenantId: string; bankAccountId: string; statementTotal: number; ledgerTotal: number; note: string | null;
-      snapshot: unknown; userId: string;
+      snapshot: unknown; userId: string; rule?: string;
     }) {
       const [r] = await tx<{ id: string }[]>`
-        insert into public.bank_matches (tenant_id, bank_account_id, statement_total, ledger_total, note, snapshot, created_by)
-        values (${m.tenantId}, ${m.bankAccountId}, ${m.statementTotal}, ${m.ledgerTotal}, ${m.note}, ${JSON.stringify(m.snapshot)}::jsonb, ${m.userId})
+        insert into public.bank_matches (tenant_id, bank_account_id, statement_total, ledger_total, note, snapshot, created_by, rule)
+        values (${m.tenantId}, ${m.bankAccountId}, ${m.statementTotal}, ${m.ledgerTotal}, ${m.note}, ${JSON.stringify(m.snapshot)}::jsonb, ${m.userId}, ${m.rule ?? "manual"})
         returning id`;
       return r.id;
     },
@@ -246,6 +248,11 @@ export function bankRepository({ tx }: ServiceTx) {
            set status = 'unmatched', match_id = null, status_by = ${userId}, status_at = now()
          where match_id = ${matchId}`;
       await tx`update public.bank_matches set undone_at = now(), undone_by = ${userId} where id = ${matchId}`;
+    },
+
+    async inputVatAccount(tenantId: string) {
+      const [r] = await tx<{ id: string | null }[]>`select public.resolve_vat_account(${tenantId}::uuid, 'input') as id`;
+      return r.id;
     },
 
     async statementLine(tenantId: string, id: string) {

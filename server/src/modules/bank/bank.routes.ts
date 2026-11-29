@@ -1,7 +1,8 @@
 /**
  * Bank reconciliation routes (rules in bank.service.ts).
  *
- * 400 validation / totals_differ / not_a_bank_account, 401 no token, 403 role/restaurant, 404 not in this business,
+ * 400 validation / totals_differ / not_a_bank_account / no_difference / vat_money_in / no_input_vat_account,
+ * 401 no token, 403 role/restaurant/adjustment_needs_owner, 404 not in this business,
  * 409 account_already_linked | statement_line_taken | ledger_line_taken | period_reconciled | already_reconciled |
  *     unmatched_lines | statement_mismatch | out_of_balance | match_undone | not_ignored | account_inactive
  */
@@ -9,13 +10,13 @@ import type { FastifyInstance } from "fastify";
 import { requireUser } from "../shared/auth.js";
 import {
   createAccountBody, idParams, ignoreBody, importBody, linesQuery, matchBody, reconcileBody, reconciliationQuery,
-  restaurantBody, restaurantQuery, updateAccountBody,
-  type CreateAccountInput, type IgnoreInput, type ImportInput, type LinesQuery, type MatchInput, type ReconcileInput,
+  restaurantBody, restaurantQuery, updateAccountBody, postFromLineBody,
+  type CreateAccountInput, type IgnoreInput, type ImportInput, type LinesQuery, type MatchInput, type PostFromLineInput, type ReconcileInput,
   type UpdateAccountInput,
 } from "./bank.schema.js";
 import {
-  createAccount, createMatch, importStatement, ledgerLines, listAccounts, reconcile, reconciliation, setIgnored,
-  statementLines, undoMatch, updateAccount,
+  confirmExact, createAccount, createMatch, importStatement, ledgerLines, listAccounts, postFromLine, reconcile, reconciliation,
+  setIgnored, statementLines, suggestions, undoMatch, updateAccount,
 } from "./bank.service.js";
 
 type Id = { Params: { id: string } };
@@ -55,6 +56,15 @@ export async function bankRoutes(app: FastifyInstance) {
 
   app.post<Id & { Body: R }>("/bank/statement-lines/:id/unignore", { schema: { params: idParams, body: restaurantBody }, config },
     async (req) => setIgnored(req.params.id, req.body, false, await requireUser(req)));
+
+  app.get<Id & { Querystring: R }>("/bank/accounts/:id/suggestions", { schema: { params: idParams, querystring: restaurantQuery }, config },
+    async (req) => suggestions(req.params.id, req.query.restaurantId, await requireUser(req)));
+
+  app.post<Id & { Body: R }>("/bank/accounts/:id/confirm-exact", { schema: { params: idParams, body: restaurantBody }, config },
+    async (req) => confirmExact(req.params.id, req.body.restaurantId, await requireUser(req)));
+
+  app.post<Id & { Body: PostFromLineInput }>("/bank/statement-lines/:id/post", { schema: { params: idParams, body: postFromLineBody }, config },
+    async (req, reply) => reply.code(201).send(await postFromLine(req.params.id, req.body, await requireUser(req))));
 
   app.get<Id & { Querystring: { restaurantId: string; asOf?: string } }>("/bank/accounts/:id/reconciliation",
     { schema: { params: idParams, querystring: reconciliationQuery }, config },

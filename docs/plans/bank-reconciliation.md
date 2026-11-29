@@ -1,6 +1,18 @@
 # Bank reconciliation v1
 
-Status: **phase 1 built (2026-11-29), not yet deployed.** Phases 2 and 3 are still to do.
+Status: **phases 1 and 2 built (2026-11-29).** Phase 1 is on staging; phase 2 is not yet deployed. Phase 3 is still to do.
+
+Phase 2 as built:
+- **Suggestions:** `server/src/modules/bank/bank.matcher.ts`, a pure module with unit tests, applies rules 1–5 below. Each line is used at most once, and an ambiguous candidate (more than one on either side) gets no suggestion. Suggestions are computed when asked for (`GET /bank/accounts/:id/suggestions`), not by a worker task: volumes per account are small. `POST /bank/accounts/:id/confirm-exact` recomputes them on the server and confirms rules 1–3 in one transaction.
+- **Fee on match:** `POST /bank/matches` takes `adjustment {accountId, description}`. It posts statement − books as a manual journal entry through the ledger module (`postJournalInTx`), so balance, period lock and entry numbering all apply, and includes it in the match. Owner or manager only (`adjustment_needs_owner`).
+- **Post entry from a line:** `POST /bank/statement-lines/:id/post {accountId, description?, vatIncluded?}` posts the missing entry dated on the line and matches it. `vatIncluded` (money out only) splits 15% to input VAT, 1180. An accountant's entry goes to the journal approval queue, and the line stays unmatched until it is approved.
+- **Decision 3:** taken as recommended. Accountants' postings go through the approval queue; posting a difference while matching needs an owner or manager.
+- **Ledger module:** `postJournalInTx` is the in-transaction core of `createJournalEntry`, now shared with the bank module.
+- **UI:** a suggestions strip with reasons and "Confirm N exact"; "Match + post difference" when the selection doesn't balance; a "Post entry" action on each unmatched statement line. Strings are in English and Arabic.
+- **Tests:**
+  - `bank.matcher_test.ts` (5);
+  - `bank.db_test.ts`, now 8: suggestions and confirm-exact, card payout with the fee posted, posting from a line with VAT, the accountant's pending entry and the refused adjustment.
+  - End-to-end over HTTP on the local API: exact suggestion confirmed, payout matched with the fee posted, bank charge posted with VAT (23.00 = 20.00 + 3.00 VAT) and matched, reconciliation difference 0.
 
 Phase 1 as built:
 - **Database:** `db/migrations/20261129115526_bank_reconciliation_phase1.sql`. Six `bank_*` tables, RLS read for tenant members, no browser writes.

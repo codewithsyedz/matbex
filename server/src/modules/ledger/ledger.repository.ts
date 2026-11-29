@@ -142,14 +142,18 @@ export function ledgerRepository({ tx }: ServiceTx) {
       description: string; referenceType: string; referenceId: string; batchId: string;
       branchId: string | null; userId: string; originalId?: string | null;
     }[]) {
+      const ids: string[] = [];
       for (const l of rows) {
-        await tx`
+        const [r] = await tx<{ id: string }[]>`
           insert into public.account_transactions
             (tenant_id, account_id, transaction_date, debit, credit, description, reference_type, reference_id,
              batch_id, branch_id, created_by, original_transaction_id)
           values (${l.tenantId}, ${l.accountId}, ${l.date}, ${l.debit}, ${l.credit}, ${l.description}, ${l.referenceType},
-                  ${l.referenceId}, ${l.batchId}, ${l.branchId}, ${l.userId}, ${l.originalId ?? null})`;
+                  ${l.referenceId}, ${l.batchId}, ${l.branchId}, ${l.userId}, ${l.originalId ?? null})
+          returning id`;
+        ids.push(r.id);
       }
+      return ids;
     },
 
     async submitPending(input: {
