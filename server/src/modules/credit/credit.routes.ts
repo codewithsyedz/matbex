@@ -9,10 +9,10 @@
 import type { FastifyInstance } from "fastify";
 import { requireUser } from "../shared/auth.js";
 import {
-  adjustmentBody, createInvoiceBody, editInvoiceBody, idParams, paymentBody, restaurantQuery, revertBody, statementQuery, writeOffBody,
+  adjustmentBody, createInvoiceBody, editInvoiceBody, idParams, paymentBody, repairBody, restaurantQuery, revertBody, statementQuery, writeOffBody,
   type AdjustmentInput, type CreateInvoiceInput, type EditInvoiceInput, type PaymentInput, type WriteOffInput,
 } from "./credit.schema.js";
-import { customerAging, customerStatement } from "./credit.reports.service.js";
+import { balanceCheck, customerAging, customerStatement, repairBalance } from "./credit.reports.service.js";
 import {
   addAdjustment, createInvoice, deleteInvoice, editInvoice, payInvoice, paySale, revertWriteOff, writeOffSale,
 } from "./credit.service.js";
@@ -53,4 +53,12 @@ export async function creditRoutes(app: FastifyInstance) {
   app.get<Id & { Querystring: { restaurantId: string; from?: string; to?: string } }>("/credit/customers/:id/statement",
     { schema: { params: idParams, querystring: statementQuery }, config },
     async (req) => customerStatement(req.params.id, req.query, await requireUser(req)));
+
+  // Stored balance vs transactions (legacy data check) and the owner-approved repair.
+  app.get<{ Querystring: { restaurantId: string } }>("/credit/balance-check", { schema: { querystring: restaurantQuery }, config },
+    async (req) => balanceCheck(req.query.restaurantId, await requireUser(req)));
+
+  app.post<Id & { Body: { restaurantId: string; reason: string; transactions: number } }>("/credit/customers/:id/repair-balance",
+    { schema: { params: idParams, body: repairBody }, config },
+    async (req) => repairBalance(req.params.id, req.body, await requireUser(req)));
 }

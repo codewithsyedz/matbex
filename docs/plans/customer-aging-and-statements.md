@@ -44,7 +44,19 @@ On the staging copy of production, one customer's transactions add up to 95.00 o
 - **What they paid:** a 459.00 "custom" invoice (no sales linked) and a 231.00 invoice with sales linked.
 - **Why the formula disagrees:** it subtracts the custom invoice's payment in full, while the sales that invoice billed are also marked `settled` through the linked invoice. Those sales are credited twice, the result goes negative (−82), and the floor at 0 hides it.
 
-The statement shows a warning when its total and the stored balance disagree. It doesn't silently use either figure. **Fixing it is a decision for the owner:** either stop custom invoices from covering sales that are (or later get) linked to another invoice, or base `recompute_customer_balance` on events. The account itself needs a manual review.
+**Decided (2026-11-30): keep the formula, detect, and repair each customer with the owner's approval.** Migration `20261129224737_customer_balance_repair.sql` adds:
+- **`customers.balance_repair`:** a per-customer correction that `recompute_customer_balance` adds. It posts nothing to the ledger, which is built from the transactions.
+- **`customer_balance_repairs`:** an audit row for each repair.
+- **`customer_balance_formula()`:** the shared formula.
+- **A guard** so that only the recompute and the repair can write `current_balance` and `balance_repair`. A browser could write `current_balance` before this.
+
+The API side:
+- **`GET /api/v1/credit/balance-check`** lists every mismatch. The aging page shows them in "Balances to review".
+- **`POST /api/v1/credit/customers/:id/repair-balance`** (owner only, with a reason, refused if the transactions changed since review) sets the stored balance to what the transactions add up to.
+
+A rolled-back dry run on staging showed the shared formula reproduces all 13 stored balances, and the detector finds exactly this one customer.
+
+The statement shows a warning when its total and the stored balance disagree. It doesn't silently use either figure. The options that were considered: either stop custom invoices from covering sales that are (or later get) linked to another invoice, or base `recompute_customer_balance` on events. The account itself needs a manual review.
 
 ## Not done
 

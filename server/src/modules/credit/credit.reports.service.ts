@@ -2,7 +2,7 @@
  * Customer aging (GET /api/v1/credit/aging) and statement of account
  * (GET /api/v1/credit/customers/:id/statement). Read-only; rules in credit.reports.ts.
  */
-import { badRequest, notFound } from "../../lib/errors.js";
+import { badRequest, HttpError, notFound } from "../../lib/errors.js";
 import type { DbClaims } from "../../db.js";
 import { inServiceTx } from "../shared/db.js";
 import { requireRestaurantRole, type RestaurantRole } from "../shared/access.js";
@@ -67,5 +67,54 @@ export async function customerStatement(customerId: string, q: { restaurantId: s
       /** The transactions and the stored balance disagree (data to review); shown on the statement, not hidden. */
       balanceMismatch: round2(Math.max(allTime, 0) - customer.current_balance) !== 0 ? { transactions: round2(allTime), recorded: customer.current_balance } : null,
     };
+  });
+}
+
+/**
+ * Customers whose transactions and stored balance disagree (legacy double-credited invoices; see
+ * docs/plans/customer-aging-and-statements.md). Read-only.
+ */
+export async function balanceCheck(restaurantId: string, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    await requireRestaurantRole(t.tx, claims.sub, restaurantId, ROLES);
+    const repo = creditReportsRepository(t);
+    const [totals, customers] = await Promise.all([repo.eventTotals(restaurantId, null), repo.customers(restaurantId, null)]);
+    const byId = new Map(totals.map((x) => [x.customer_id, x.total]));
+    const mismatches = customers
+      .map((c) => {
+        const transactions = round2(byId.get(c.id) ?? 0);
+        return { customerId: c.id, name: c.name, recorded: round2(c.current_balance), transactions, difference: round2(Math.max(transactions, 0) - c.current_balance) };
+      })
+      .filter((m) => m.difference !== 0)
+      .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
+    return { checked: customers.length, mismatches };
+  });
+}
+
+/**
+ * Owner-approved repair: sets the customer's balance_repair so the stored balance equals what their
+ * transactions add up to. `transactions` must be the figure the owner reviewed (refused if it has
+ * changed since). Records the repair; posts nothing to the ledger.
+ */
+export async function repairBalance(customerId: string, input: { restaurantId: string; reason: string; transactions: number }, claims: Claims) {
+  return inServiceTx(claims, async (t) => {
+    const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, ["owner"]);
+    const repo = creditReportsRepository(t);
+    const c = await repo.lockCustomer(input.restaurantId, customerId);
+    if (!c) throw notFound("Customer not found", "customer_not_found");
+    const [ev] = await repo.eventTotals(input.restaurantId, customerId);
+    const transactions = round2(ev?.total ?? 0);
+    if (transactions !== round2(input.transactions)) {
+      throw new HttpError(409, "The customer's transactions changed since you reviewed them. Review again.", "stale_review", { transactions });
+    }
+    const target = Math.max(transactions, 0);
+    if (round2(target - c.current_balance) === 0) throw new HttpError(409, "This balance already matches the transactions", "nothing_to_repair");
+    // GREATEST(0, formula + repair) = target  =>  repair = target - formula (target > 0), or any repair <= -formula (target = 0).
+    const repairAfter = target > 0 ? round2(target - c.formula) : round2(Math.min(0, -c.formula));
+    const recordedAfter = await repo.applyRepair({
+      tenantId: access.tenantId, restaurantId: input.restaurantId, customerId, recordedBefore: c.current_balance, transactions,
+      repairBefore: c.balance_repair, repairAfter, reason: input.reason.trim(), userId: claims.sub,
+    });
+    return { customerId, recordedBefore: c.current_balance, recordedAfter, transactions, repair: repairAfter };
   });
 }

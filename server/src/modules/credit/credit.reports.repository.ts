@@ -34,10 +34,18 @@ export function creditReportsRepository({ tx }: ServiceTx) {
            from public.customer_balance_adjustments a join public.customers c on c.id = a.customer_id
           where c.restaurant_id = $1 and a.transaction_id is null and ($2::uuid is null or a.customer_id = $2)
          union all
-         select si.customer_id, (sp.created_at at time zone ${TZ})::date::text, (-sp.amount)::float8
-           from public.settlement_payments sp join public.settlement_invoices si on si.id = sp.settlement_invoice_id
-          where si.restaurant_id = $1 and ($2::uuid is null or si.customer_id = $2)
-            and not exists (select 1 from public.sales_transactions l where l.settlement_invoice_id = si.id)`,
+         -- Same term as the formula: what an invoice with no sales linked records as paid, dated on its last payment.
+         select si.customer_id,
+                (coalesce((select max(sp.created_at) from public.settlement_payments sp where sp.settlement_invoice_id = si.id), si.created_at)
+                   at time zone ${TZ})::date::text,
+                (-si.amount_paid)::float8
+           from public.settlement_invoices si
+          where si.restaurant_id = $1 and ($2::uuid is null or si.customer_id = $2) and coalesce(si.amount_paid, 0) <> 0
+            and not exists (select 1 from public.sales_transactions l where l.settlement_invoice_id = si.id)
+         union all
+         select c.id, (coalesce(c.balance_repair_at, c.updated_at) at time zone ${TZ})::date::text, c.balance_repair::float8
+           from public.customers c
+          where c.restaurant_id = $1 and c.balance_repair <> 0 and ($2::uuid is null or c.id = $2)`,
         [restaurantId, customerId],
       ).then((rows) => rows.map<OpenItem>((r) => ({ customerId: r.customer_id, date: r.d, amount: r.amount })));
     },
@@ -63,6 +71,52 @@ export function creditReportsRepository({ tx }: ServiceTx) {
          ) p group by customer_id`,
         [restaurantId],
       );
+    },
+
+    /** Sum of each customer's statement events (what their transactions add up to). */
+    async eventTotals(restaurantId: string, customerId: string | null) {
+      return tx.unsafe<{ customer_id: string; total: number }[]>(
+        `select customer_id, round(sum(amount), 2)::float8 as total from (
+           select st.customer_id, st.total as amount from public.sales_transactions st
+            where st.restaurant_id = $1 and ($2::uuid is null or st.customer_id = $2) and ${CREDIT_SALE}
+           union all
+           select si.customer_id, -sp.amount from public.settlement_payments sp join public.settlement_invoices si on si.id = sp.settlement_invoice_id
+            where si.restaurant_id = $1 and ($2::uuid is null or si.customer_id = $2)
+           union all
+           select a.customer_id, case when a.adjustment_type in ('debit', 'correction') then a.amount
+                                      when a.adjustment_type in ('credit', 'write_off') then -a.amount else 0 end
+             from public.customer_balance_adjustments a join public.customers c on c.id = a.customer_id
+            where c.restaurant_id = $1 and ($2::uuid is null or a.customer_id = $2)
+         ) e group by customer_id`,
+        [restaurantId, customerId],
+      );
+    },
+
+    async lockCustomer(restaurantId: string, customerId: string) {
+      const [c] = await tx<{ id: string; tenant_id: string; name: string; current_balance: number; balance_repair: number; formula: number }[]>`
+        select c.id, r.tenant_id, c.name, coalesce(c.current_balance, 0)::float8 as current_balance, c.balance_repair::float8 as balance_repair,
+               public.customer_balance_formula(c.id)::float8 as formula
+          from public.customers c join public.restaurants r on r.id = c.restaurant_id
+         where c.id = ${customerId} and c.restaurant_id = ${restaurantId}
+         for update of c`;
+      return c ?? null;
+    },
+
+    async applyRepair(r: {
+      tenantId: string; restaurantId: string; customerId: string; recordedBefore: number; transactions: number;
+      repairBefore: number; repairAfter: number; reason: string; userId: string;
+    }) {
+      await tx`select set_config('matbex.customer_balance_sync', 'on', true)`;
+      await tx`update public.customers set balance_repair = ${r.repairAfter}, balance_repair_at = now() where id = ${r.customerId}`;
+      await tx`select set_config('matbex.customer_balance_sync', 'off', true)`;
+      await tx`select public.recompute_customer_balance(${r.customerId})`;
+      const [{ b }] = await tx<{ b: number }[]>`select current_balance::float8 as b from public.customers where id = ${r.customerId}`;
+      await tx`
+        insert into public.customer_balance_repairs
+          (tenant_id, restaurant_id, customer_id, recorded_before, transactions_total, repair_before, repair_after, recorded_after, reason, approved_by)
+        values (${r.tenantId}, ${r.restaurantId}, ${r.customerId}, ${r.recordedBefore}, ${r.transactions}, ${r.repairBefore},
+                ${r.repairAfter}, ${b}, ${r.reason}, ${r.userId})`;
+      return b;
     },
 
     async statementEvents(restaurantId: string, customerId: string): Promise<StatementEvent[]> {

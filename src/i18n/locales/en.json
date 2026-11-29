@@ -4025,5 +4025,21 @@
       "debit": "Charge",
       "credit": "Credit"
     }
+  },
+  "arReview": {
+    "title": "{{count}} balance(s) to review",
+    "description": "These customers' recorded balances don't match their transactions, usually because an old invoice and a newer one credited the same sales. Open the statement to check, then repair.",
+    "recorded": "Recorded",
+    "transactions": "Transactions",
+    "review": "Review & repair",
+    "ownerOnly": "Only the owner can repair a balance.",
+    "dialogTitle": "Repair {{name}}'s balance",
+    "dialogHelp": "The recorded balance will be set to what the transactions add up to. Nothing is posted to the ledger; the repair is recorded with your name and reason.",
+    "openStatement": "Open the statement",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. Old custom invoice credited the same sales as the May invoice",
+    "repair": "Set balance to {{amount}}",
+    "done": "Balance repaired: now {{amount}}",
+    "failed": "Could not repair the balance"
   }
 }

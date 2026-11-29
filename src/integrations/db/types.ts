@@ -4087,6 +4087,73 @@ export type Database = {
             },
           ]
       }
+      customer_balance_repairs: {
+        Row: {
+          approved_by: string | null
+          created_at: string
+          customer_id: string
+          id: number
+          reason: string
+          recorded_after: number
+          recorded_before: number
+          repair_after: number
+          repair_before: number
+          restaurant_id: string
+          tenant_id: string
+          transactions_total: number
+        }
+        Insert: {
+          approved_by?: string | null
+          created_at?: string
+          customer_id: string
+          id?: number
+          reason: string
+          recorded_after: number
+          recorded_before: number
+          repair_after: number
+          repair_before: number
+          restaurant_id: string
+          tenant_id: string
+          transactions_total: number
+        }
+        Update: {
+          approved_by?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: number
+          reason?: string
+          recorded_after?: number
+          recorded_before?: number
+          repair_after?: number
+          repair_before?: number
+          restaurant_id?: string
+          tenant_id?: string
+          transactions_total?: number
+        }
+        Relationships: [
+            {
+              foreignKeyName: "customer_balance_repairs_customer_id_fkey"
+              columns: ["customer_id"]
+              isOneToOne: false
+              referencedRelation: "customers"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "customer_balance_repairs_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: false
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "customer_balance_repairs_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       customer_otps: {
         Row: {
           attempts: number
@@ -4156,6 +4223,8 @@ export type Database = {
       customers: {
         Row: {
           address: string | null
+          balance_repair: number
+          balance_repair_at: string | null
           branch_id: string | null
           created_at: string
           credit_limit: number
@@ -4176,6 +4245,8 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          balance_repair?: number
+          balance_repair_at?: string | null
           branch_id?: string | null
           created_at?: string
           credit_limit?: number
@@ -4196,6 +4267,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          balance_repair?: number
+          balance_repair_at?: string | null
           branch_id?: string | null
           created_at?: string
           credit_limit?: number

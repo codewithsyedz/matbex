@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { useAuth } from "@/contexts/AuthContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getCustomerAging, type AgingBucketKey } from "@/lib/api/credit";
+import { BalanceReviewCard } from "@/components/credit/BalanceReviewCard";
 
 const KEYS: AgingBucketKey[] = ["current", "d31_60", "d61_90", "d90_plus"];
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -47,6 +48,8 @@ export default function CustomerAging() {
           <Download className="h-4 w-4 me-1" />{t("arAging.export")}
         </Button>
       </div>
+
+      {restaurantId && <BalanceReviewCard restaurantId={restaurantId} />}
 
       {q.isLoading ? <Skeleton className="h-64" /> : q.isError ? (
         <Card><CardContent className="py-8 text-sm text-destructive">{(q.error as Error).message}</CardContent></Card>

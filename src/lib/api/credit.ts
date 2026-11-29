@@ -142,3 +142,22 @@ export async function getCustomerStatement(customerId: string, restaurantId: str
   const { data } = await apiRequest<CustomerStatementData>(`/credit/customers/${customerId}/statement?${q.toString()}`);
   return data;
 }
+
+export interface BalanceMismatch {
+  customerId: string;
+  name: string;
+  recorded: number;
+  transactions: number;
+  difference: number;
+}
+
+export async function getBalanceCheck(restaurantId: string) {
+  const { data } = await apiRequest<{ checked: number; mismatches: BalanceMismatch[] }>(`/credit/balance-check?restaurantId=${encodeURIComponent(restaurantId)}`);
+  return data;
+}
+
+export async function repairCustomerBalance(customerId: string, input: { restaurantId: string; reason: string; transactions: number }) {
+  const { data } = await apiRequest<{ recordedBefore: number; recordedAfter: number; transactions: number; repair: number }>(
+    `/credit/customers/${customerId}/repair-balance`, { body: input });
+  return data;
+}

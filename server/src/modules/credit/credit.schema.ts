@@ -18,6 +18,15 @@ export type PayMethod = "cash" | "card" | "bank_transfer" | "cheque" | "other";
 
 export const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
 export const restaurantQuery = { type: "object", required: ["restaurantId"], properties: { restaurantId: uuid } } as const;
+/** POST /api/v1/credit/customers/:id/repair-balance (owner): `transactions` is the figure reviewed. */
+export const repairBody = {
+  type: "object", additionalProperties: false, required: ["restaurantId", "reason", "transactions"],
+  properties: {
+    restaurantId: uuid,
+    reason: { type: "string", minLength: 5, maxLength: 500 },
+    transactions: { type: "number", minimum: -100000000, maximum: 100000000 },
+  },
+} as const;
 /** GET /api/v1/credit/customers/:id/statement?restaurantId=&from=&to= (defaults: this month to date). */
 export const statementQuery = {
   type: "object", required: ["restaurantId"], properties: { restaurantId: uuid, from: date, to: date },
