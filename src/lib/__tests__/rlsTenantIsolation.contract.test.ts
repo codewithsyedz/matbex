@@ -251,6 +251,8 @@ describe.runIf(shouldRun)("RLS cross-tenant isolation contract", () => {
   });
 });
 
+// CI does not set these variables. The test that runs there, on every tenant table with real rows
+// and for writes as well as reads, is db/check-tenant-isolation.mjs (backend job).
 describe.skipIf(shouldRun)("RLS cross-tenant isolation contract (skipped)", () => {
   it("requires RLS_TEST_TENANT_A_EMAIL / PASSWORD / TENANT_B_ID env vars in CI", () => {
     expect(true).toBe(true);

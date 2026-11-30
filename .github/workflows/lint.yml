@@ -88,6 +88,8 @@ jobs:
         run: node db/check-rls.mjs
       - name: Caller checks in SECURITY DEFINER functions (no cross-business access)
         run: node db/check-definer-access.mjs
+      - name: Tenant isolation test (one business's owner against another's rows, every table)
+        run: node db/check-tenant-isolation.mjs
       - name: Generated DB types are up to date
         run: node scripts/generate-db-types.mjs --check
       - name: Keys for CI
