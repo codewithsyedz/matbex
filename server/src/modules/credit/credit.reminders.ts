@@ -4,9 +4,10 @@
  * Weekly (credit-reminders server function, server/src/jobs/schedules.ts): for each restaurant
  * with credit_reminder_settings.enabled, every customer with an email address and an amount older
  * than min_days_overdue gets one email: what they owe by age and their last 90 days of activity.
- * One email per customer per ISO week (credit_reminder_log unique key and the sender's
- * idempotency key), so a second run in the same week sends nothing new. Emails go through
- * server/src/email/send.ts (suppression list, staging allow-list).
+ * One email per customer per ISO week (credit_reminder_log unique key). Each email is claimed in
+ * its own committed transaction before it is sent, so a run that dies midway neither loses the log
+ * nor repeats an email: an unknown outcome stays as "sending" or "error: ..." and waits for the
+ * next week. Emails go through server/src/email/send.ts, which honours the suppression list.
  */
 import { badRequest } from "../../lib/errors.js";
 import type { DbClaims } from "../../db.js";
@@ -116,43 +117,120 @@ export function reminderEmail(p: {
   return { subject: `${p.restaurant}: ${sar(p.overdue)} overdue on your account`, html };
 }
 
-/** The weekly run. `send` is the email sender (injected so tests can capture emails). */
-export async function runCreditReminders(send: Sender, opts: { restaurantId?: string } = {}) {
-  return inServiceTx({ role: "service_role" } as Claims, async (t) => {
-    const settings = await t.tx<{ restaurant_id: string; tenant_id: string; name: string; min_days_overdue: 30 | 60 | 90; reply_to: string | null }[]>`
-      select s.restaurant_id, s.tenant_id, r.name, s.min_days_overdue, s.reply_to
+const SERVICE: DbClaims = { role: "service_role" };
+/** Outcome recorded before an email goes out; it stays if the run dies before the result is known. */
+const SENDING = "sending";
+
+interface PendingReminder {
+  tenantId: string;
+  restaurantId: string;
+  customerId: string;
+  to: string;
+  due: number;
+  overdue: number;
+  period: string;
+  mail: OutboundEmail;
+}
+
+/** Everything one restaurant owes reminders for, read in one short transaction. */
+async function collectReminders(restaurantId: string) {
+  return inServiceTx(SERVICE, async (t) => {
+    const [s] = await t.tx<{ tenant_id: string; name: string; min_days_overdue: 30 | 60 | 90; reply_to: string | null }[]>`
+      select s.tenant_id, r.name, s.min_days_overdue, s.reply_to
         from public.credit_reminder_settings s join public.restaurants r on r.id = s.restaurant_id
-       where s.enabled and (${opts.restaurantId ?? null}::uuid is null or s.restaurant_id = ${opts.restaurantId ?? null}::uuid)`;
-    const summary = { restaurants: settings.length, emailed: 0, skipped: 0 };
-    for (const s of settings) {
-      const repo = creditReportsRepository(t);
-      const asOf = await repo.today(s.restaurant_id);
-      const period = weekKey(asOf);
-      const rows = ageCustomers(await repo.openItems(s.restaurant_id, null), asOf);
-      const due = rows.filter((r) => overdue(r, s.min_days_overdue) > 0);
-      if (!due.length) continue;
-      const customers = new Map((await repo.customers(s.restaurant_id, due.map((r) => r.customerId))).map((c) => [c.id, c]));
-      const from90 = new Date(Date.parse(`${asOf}T00:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
-      for (const r of due) {
-        const c = customers.get(r.customerId);
-        if (!c?.email) { summary.skipped++; continue; }
-        const [already] = await t.tx<{ n: number }[]>`
-          select count(*)::int as n from public.credit_reminder_log where customer_id = ${c.id} and period_key = ${period}`;
-        if (already.n) continue;
-        const statement = buildStatement(await repo.statementEvents(s.restaurant_id, c.id), from90, asOf);
-        const mail = reminderEmail({ restaurant: s.name, customer: c.name, asOf, aging: r, overdue: overdue(r, s.min_days_overdue), minDays: s.min_days_overdue, statement });
-        const result = await send({
-          to: c.email, subject: mail.subject, html: mail.html, replyTo: s.reply_to ?? undefined, template: "credit-overdue-statement",
-          idempotencyKey: `credit-reminder-${c.id}-${period}`, metadata: { restaurant_id: s.restaurant_id, customer_id: c.id },
-        }).catch((e: unknown) => ({ sent: false as const, reason: (e as Error).message }));
-        await t.tx`
-          insert into public.credit_reminder_log (tenant_id, restaurant_id, customer_id, sent_to, amount_due, amount_overdue, period_key, sent, detail)
-          values (${s.tenant_id}, ${s.restaurant_id}, ${c.id}, ${c.email}, ${r.total}, ${overdue(r, s.min_days_overdue)}, ${period}, ${result.sent},
-                  ${result.sent ? null : String((result as { reason?: string }).reason ?? "not sent")})
-          on conflict (customer_id, period_key) do nothing`;
-        if (result.sent) summary.emailed++; else summary.skipped++;
-      }
+       where s.enabled and s.restaurant_id = ${restaurantId}`;
+    const pending: PendingReminder[] = [];
+    let noEmail = 0;
+    if (!s) return { pending, noEmail };
+    const repo = creditReportsRepository(t);
+    const asOf = await repo.today(restaurantId);
+    const period = weekKey(asOf);
+    const from90 = new Date(Date.parse(`${asOf}T00:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
+    const due = ageCustomers(await repo.openItems(restaurantId, null), asOf).filter((r) => overdue(r, s.min_days_overdue) > 0);
+    if (!due.length) return { pending, noEmail };
+    const customers = new Map((await repo.customers(restaurantId, due.map((r) => r.customerId))).map((c) => [c.id, c]));
+    for (const r of due) {
+      const c = customers.get(r.customerId);
+      if (!c?.email) { noEmail++; continue; }
+      const amount = overdue(r, s.min_days_overdue);
+      const statement = buildStatement(await repo.statementEvents(restaurantId, c.id), from90, asOf);
+      const { subject, html } = reminderEmail({ restaurant: s.name, customer: c.name, asOf, aging: r, overdue: amount, minDays: s.min_days_overdue, statement });
+      pending.push({
+        tenantId: s.tenant_id, restaurantId, customerId: c.id, to: c.email, due: r.total, overdue: amount, period,
+        mail: {
+          to: c.email, subject, html, replyTo: s.reply_to ?? undefined, template: "credit-overdue-statement",
+          idempotencyKey: `credit-reminder-${c.id}-${period}`, metadata: { restaurant_id: restaurantId, customer_id: c.id },
+        },
+      });
     }
-    return summary;
+    return { pending, noEmail };
   });
+}
+
+/**
+ * Commits "about to send" before the email goes out. Returns null when this customer was already
+ * handled this week (sent, or with an unknown outcome), or reminders were switched off meanwhile.
+ * Only not_configured is claimed again: in that case nothing can have been sent.
+ */
+async function claim(p: PendingReminder) {
+  return inServiceTx(SERVICE, async (t) => {
+    const [row] = await t.tx<{ id: string }[]>`
+      insert into public.credit_reminder_log as l
+        (tenant_id, restaurant_id, customer_id, sent_to, amount_due, amount_overdue, period_key, sent, detail)
+      select ${p.tenantId}::uuid, ${p.restaurantId}::uuid, ${p.customerId}::uuid, ${p.to}, ${p.due}::numeric, ${p.overdue}::numeric, ${p.period}, false, ${SENDING}
+        from public.credit_reminder_settings s where s.restaurant_id = ${p.restaurantId}::uuid and s.enabled
+      on conflict (customer_id, period_key) do update
+        set detail = excluded.detail, sent_to = excluded.sent_to, amount_due = excluded.amount_due,
+            amount_overdue = excluded.amount_overdue, created_at = now()
+        where not l.sent and l.detail = 'not_configured'
+      returning l.id::text as id`;
+    return row?.id ?? null;
+  });
+}
+
+async function record(id: string, sent: boolean, detail: string | null) {
+  await inServiceTx(SERVICE, async (t) => {
+    await t.tx`update public.credit_reminder_log set sent = ${sent}, detail = ${detail}::text where id = ${id}::bigint`;
+  });
+}
+
+/**
+ * The weekly run. `send` is the email sender (injected so tests can capture emails). No database
+ * transaction is open while an email is being sent, and each result is committed on its own.
+ */
+export async function runCreditReminders(send: Sender, opts: { restaurantId?: string } = {}) {
+  const only = opts.restaurantId ?? null;
+  const restaurants = await inServiceTx(SERVICE, async (t) => t.tx<{ restaurant_id: string }[]>`
+    select restaurant_id from public.credit_reminder_settings
+     where enabled and (${only}::uuid is null or restaurant_id = ${only}::uuid)`);
+  const summary = { restaurants: restaurants.length, emailed: 0, skipped: 0, failed: 0 };
+  for (const { restaurant_id: restaurantId } of restaurants) {
+    try {
+      const { pending, noEmail } = await collectReminders(restaurantId);
+      summary.skipped += noEmail;
+      for (const p of pending) {
+        const id = await claim(p);
+        if (!id) { summary.skipped++; continue; }
+        let sent = false;
+        let detail: string | null = null;
+        try {
+          const r = await send(p.mail);
+          sent = r.sent;
+          if (!r.sent) detail = r.reason;
+        } catch (e) {
+          // It may have been accepted before the error: not repeated this week.
+          detail = `error: ${(e as Error).message}`.slice(0, 500);
+        }
+        await record(id, sent, detail);
+        if (sent) summary.emailed++;
+        else if (detail?.startsWith("error:")) summary.failed++;
+        else summary.skipped++;
+      }
+    } catch (e) {
+      // One restaurant's failure must not stop the others.
+      summary.failed++;
+      console.error("credit reminders failed for restaurant", restaurantId, (e as Error).message);
+    }
+  }
+  return summary;
 }

@@ -69,3 +69,46 @@ test("off by default; once switched on, one email per overdue customer per week"
     strictEqual(n, 1);
   });
 });
+
+test("each outcome is logged on its own: failures and unknown outcomes are not repeated, not_configured is", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const ids: Record<string, string> = {};
+    for (const key of ["ok", "boom", "nokey", "stuck"]) {
+      const [c] = await tx<{ id: string }[]>`
+        insert into public.customers (restaurant_id, name, email, credit_limit) values (${fx!.restaurantId}, ${key}, ${`${key}@reminder-test.example`}, 5000) returning id`;
+      ids[key] = c.id;
+      await tx`insert into public.sales_transactions (restaurant_id, payment_method, subtotal, total, customer_id, settlement_status, created_at)
+               values (${fx!.restaurantId}, 'cash', 100, 100, ${c.id}, 'unpaid', now() - interval '45 days')`;
+    }
+    await saveReminderSettings({ restaurantId: fx!.restaurantId, enabled: true, minDaysOverdue: 30, replyTo: null }, as(fx!.ownerId));
+    const [{ d }] = await tx<{ d: string }[]>`select ((now() at time zone 'Asia/Riyadh')::date)::text as d`;
+    // A previous run died after claiming this one.
+    await tx`insert into public.credit_reminder_log (tenant_id, restaurant_id, customer_id, sent_to, amount_due, amount_overdue, period_key, sent, detail)
+             select tenant_id, id, ${ids.stuck}, 'stuck@reminder-test.example', 100, 100, ${weekKey(d)}, false, 'sending' from public.restaurants where id = ${fx!.restaurantId}`;
+
+    const calls: string[] = [];
+    let configured = false;
+    const send = async (m: OutboundEmail) => {
+      calls.push(m.to);
+      const [seen] = await tx<{ detail: string }[]>`select detail from public.credit_reminder_log where sent_to = ${m.to}`;
+      if (m.to.endsWith("@reminder-test.example")) strictEqual(seen?.detail, "sending"); // claimed before sending
+      if (m.to.startsWith("boom@")) throw new Error("timeout");
+      if (m.to.startsWith("nokey@") && !configured) return { sent: false as const, reason: "not_configured" as const };
+      return { sent: true as const, id: "x" };
+    };
+    const times = (k: string) => calls.filter((c) => c === `${k}@reminder-test.example`).length;
+    const state = async (k: string) => (await tx<{ sent: boolean; detail: string | null }[]>`select sent, detail from public.credit_reminder_log where customer_id = ${ids[k]}`)[0];
+
+    await runCreditReminders(send, { restaurantId: fx!.restaurantId });
+    strictEqual((await state("ok")).sent, true);
+    strictEqual((await state("boom")).detail, "error: timeout");
+    strictEqual((await state("nokey")).detail, "not_configured");
+    strictEqual((await state("stuck")).detail, "sending");
+
+    configured = true;
+    await runCreditReminders(send, { restaurantId: fx!.restaurantId });
+    strictEqual([times("ok"), times("boom"), times("nokey"), times("stuck")].join(), "1,1,2,0");
+    strictEqual((await state("nokey")).sent, true);
+  });
+});
