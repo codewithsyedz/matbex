@@ -216,7 +216,7 @@ export async function runCreditReminders(send: Sender, opts: { restaurantId?: st
         try {
           const r = await send(p.mail);
           sent = r.sent;
-          if (!r.sent) detail = r.reason;
+          if (r.sent === false) detail = r.reason;
         } catch (e) {
           // It may have been accepted before the error: not repeated this week.
           detail = `error: ${(e as Error).message}`.slice(0, 500);
