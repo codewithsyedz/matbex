@@ -38,6 +38,7 @@ async function rolledBack(fn: (tx: T) => Promise<void>) {
 const run = (graceMinutes = 0) => postClosedSalesDays({ restaurantId: fx!.restaurantId, graceMinutes });
 
 async function user(tx: T, role: "accountant" | "cashier") {
+  await tx`select set_config('request.jwt.claims', '{}', true)`;
   const [u] = await tx<{ id: string }[]>`insert into auth.users (email) values (${`posting-test-${randomUUID()}@matbex.test`}) returning id`;
   await tx`insert into public.profiles (id, tenant_id) values (${u.id}, ${fx!.tenantId}) on conflict (id) do update set tenant_id = excluded.tenant_id`;
   await tx`insert into public.user_roles (user_id, restaurant_id, role) values (${u.id}, ${fx!.restaurantId}, ${role})`;
@@ -162,6 +163,70 @@ test("a failure leaves nothing behind, is recorded, told once, and retried until
     await tx`update public.sales_day_postings set next_attempt_at = now() where sales_day_id in ${tx([id, other])}`;
     strictEqual((await run()).posted, 2);
     strictEqual(await alerts(tx, id), 1);
+  });
+});
+
+test("the monitor shows one failure per closing, closed when the day posts or is reopened; only finance users resolve it", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const off = (on: boolean) => tx`update public.chart_of_accounts set is_active = ${on} where tenant_id = ${fx!.tenantId} and account_code = '2200'`;
+    const failures = (id: string) => tx<{ id: string; resolved_at: string | null; resolved_by: string | null; error_code: string }[]>`
+      select id, resolved_at, resolved_by, error_code from public.sale_posting_failures where sales_day_id = ${id} order by created_at, id`;
+    await tx`update public.branches set vat_rate = 15 where id = ${fx!.branchId}`;
+    await off(false);
+    const id = await closedDay(tx, fx!.ownerId);
+    const accountant = await user(tx, "accountant"), cashier = await user(tx, "cashier");
+    await run();
+    // A person retrying adds no second failure and no second alert.
+    await rejects(postSalesDay(id, {}, as(fx!.ownerId)), code("vat_config_error"));
+    await rejects(postSalesDay(id, {}, as(fx!.ownerId)), code("vat_config_error"));
+    let f = await failures(id);
+    ok(f.length === 1 && f[0].error_code === "VAT_CONFIG_ERROR" && f[0].resolved_at === null);
+    strictEqual(await alerts(tx, id), 1);
+
+    const resolve = (sub: string, fid: string) => asBrowser(tx, sub, (sp) => sp`select public.resolve_sale_posting_failure(${fid}::uuid)`);
+    await rejects(resolve(cashier, f[0].id), /not authorised/);
+    await rejects(asBrowser(tx, cashier, (sp) => sp`update public.sale_posting_failures set resolved_at = now() where id = ${f[0].id}`), /permission denied/);
+    await rejects(asBrowser(tx, cashier, (sp) => sp`insert into public.sale_posting_failures (tenant_id, restaurant_id, business_date, error_message)
+      values (${fx!.tenantId}, ${fx!.restaurantId}, current_date, 'x')`), /permission denied/);
+    await resolve(accountant, f[0].id);
+    strictEqual((await failures(id))[0].resolved_by, accountant);
+    await rejects(postSalesDay(id, {}, as(fx!.ownerId)), code("vat_config_error"));
+    strictEqual((await failures(id)).length, 1); // resolved by a person stays resolved
+
+    const other = await closedDay(tx, fx!.ownerId, { date: "2019-08-01" });
+    const reopened = await closedDay(tx, fx!.ownerId, { date: "2019-09-01" });
+    // The way the old Day-End screen logged them.
+    const [old] = await tx<{ id: string }[]>`insert into public.sale_posting_failures (tenant_id, restaurant_id, business_date, error_message, context)
+      values (${fx!.tenantId}, ${fx!.restaurantId}, '2019-08-01', 'old', jsonb_build_object('daily_sales_id', ${other}::text)) returning id`;
+    await run();
+    strictEqual((await failures(reopened))[0].resolved_at, null);
+    await tx`update public.daily_sales_summary set status = 'draft' where id = ${reopened}`;
+    ok((await failures(reopened))[0].resolved_at);
+    await off(true);
+    await tx`update public.sales_day_postings set next_attempt_at = now() where sales_day_id = ${other}`;
+    ok((await run()).posted >= 1);
+    f = await failures(other);
+    ok(f.length === 1 && f[0].resolved_at && f[0].resolved_by === null);
+    const [o] = await tx<{ resolved_at: string | null }[]>`select resolved_at from public.sale_posting_failures where id = ${old.id}`;
+    ok(o.resolved_at);
+  });
+});
+
+test("an old day that fails when a person posts it is told once, not on every click", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    await tx`update public.branches set vat_rate = 15 where id = ${fx!.branchId}`;
+    const id = await closedDay(tx, fx!.ownerId);
+    await tx`alter table public.daily_sales_summary disable trigger aa_guard_daily_sales_posting`;
+    await tx`update public.daily_sales_summary set closed_at = null, closed_by = null where id = ${id}`;
+    await tx`alter table public.daily_sales_summary enable trigger aa_guard_daily_sales_posting`;
+    await tx`update public.chart_of_accounts set is_active = false where tenant_id = ${fx!.tenantId} and account_code = '2200'`;
+    for (let i = 0; i < 3; i++) await rejects(postSalesDay(id, {}, as(fx!.ownerId)), code("vat_config_error"));
+    strictEqual(await alerts(tx, id), 1);
+    const [n] = await tx<{ n: number }[]>`select count(*)::int as n from public.sale_posting_failures where sales_day_id = ${id}`;
+    strictEqual(n.n, 1);
+    strictEqual((await run()).due, 0);
   });
 });
 

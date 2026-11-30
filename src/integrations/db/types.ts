@@ -16963,6 +16963,7 @@ export type Database = {
           resolved_at: string | null
           resolved_by: string | null
           restaurant_id: string
+          sales_day_id: string | null
           shift_id: string | null
           source: string
           tenant_id: string
@@ -16981,6 +16982,7 @@ export type Database = {
           resolved_at?: string | null
           resolved_by?: string | null
           restaurant_id: string
+          sales_day_id?: string | null
           shift_id?: string | null
           source?: string
           tenant_id: string
@@ -16999,12 +17001,21 @@ export type Database = {
           resolved_at?: string | null
           resolved_by?: string | null
           restaurant_id?: string
+          sales_day_id?: string | null
           shift_id?: string | null
           source?: string
           tenant_id?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+            {
+              foreignKeyName: "sale_posting_failures_sales_day_id_fkey"
+              columns: ["sales_day_id"]
+              isOneToOne: false
+              referencedRelation: "daily_sales_summary"
+              referencedColumns: ["id"]
+            },
+          ]
       }
       sales_day_missing_alerts: {
         Row: {
@@ -23972,11 +23983,6 @@ export type Database = {
         | {
         Args: { _action?: unknown }
         Returns: boolean
-      }
-      log_sale_posting_failure:
-        | {
-        Args: { _restaurant_id?: unknown }
-        Returns: string
       }
       log_superadmin_event:
         | {

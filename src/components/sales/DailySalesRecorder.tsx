@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils";
 import { format, isToday, isFuture } from "date-fns";
 import { useCurrency } from "@/hooks/useCurrency";
 import { parseLedgerValidationError } from "@/lib/ledgerValidationError";
-import { logSalePostingFailure } from "@/lib/salePostingMonitor";
 import { 
   useDailySales, 
   useDeliveryBreakdown,
@@ -510,21 +509,7 @@ export function DailySalesRecorder() {
       }
       console.error('Ledger posting error:', error);
       const parsed = parseLedgerValidationError(error);
-      if (restaurant?.id) {
-        void logSalePostingFailure({
-          restaurantId: restaurant.id,
-          businessDate: dateStr,
-          branchId: isAllBranches ? null : activeBranchId,
-          source: "daily_sales",
-          errorCode: error?.code ?? null,
-          errorMessage: error?.message ?? "Ledger posting failed",
-          context: {
-            daily_sales_id: dailySales?.id ?? null,
-            ledger_validation: parsed.isLedgerValidation,
-            detail: parsed.isLedgerValidation ? parsed.detail : null,
-          },
-        });
-      }
+      // The server records the failure and alerts finance users (sales-posting.ts).
       if (parsed.isLedgerValidation) {
         toast.error(parsed.title, {
           description: `${parsed.detail} — ${parsed.fix}`,

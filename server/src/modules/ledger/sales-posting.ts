@@ -58,7 +58,7 @@ const dayById = async (tx: Tx, id: string) =>
 async function recordFailure(day: Day, status: "failed" | "needs_person", f: { code: string; message: string; transient: boolean }) {
   return inServiceTx(SERVICE, async ({ tx }) => {
     // Posted meanwhile (by a person, say): nothing failed any more.
-    const [open] = await tx`select 1 from public.daily_sales_summary where id = ${day.id} and not coalesce(ledger_posted, false) and status in ('closed', 'approved')`;
+    const [open] = await tx`select 1 from public.daily_sales_summary where id = ${day.id} and not coalesce(ledger_posted, false) and status in ('closed', 'approved') for update`;
     if (!open) return;
     const [row] = await tx<{ attempts: number; notify: boolean }[]>`
       insert into public.sales_day_postings as p (sales_day_id, tenant_id, restaurant_id, status, attempts, error_code, error_message, last_attempt_at)
@@ -71,6 +71,17 @@ async function recordFailure(day: Day, status: "failed" | "needs_person", f: { c
         (notified_at is null or notified_at < (select closed_at from public.daily_sales_summary d where d.id = p.sales_day_id)) as notify`;
     const minutes = RETRY_MINUTES[Math.min(row.attempts, RETRY_MINUTES.length) - 1];
     await tx`update public.sales_day_postings set next_attempt_at = last_attempt_at + make_interval(mins => ${minutes}::int) where sales_day_id = ${day.id}`;
+    // The Sale Posting Monitor: one failure per closing. If a person marked this closing's failure
+    // resolved, it stays resolved. A trigger closes it when the day posts or is reopened.
+    const updated = await tx`update public.sale_posting_failures set error_code = ${f.code}, error_message = ${f.message}
+      where sales_day_id = ${day.id} and resolved_at is null returning id`;
+    if (!updated.length) {
+      await tx`
+        insert into public.sale_posting_failures (tenant_id, restaurant_id, branch_id, business_date, source, error_code, error_message, sales_day_id, context)
+        select d.tenant_id, d.restaurant_id, d.branch_id, d.sales_date, 'daily_sales', ${f.code}, ${f.message}, d.id, jsonb_build_object('daily_sales_id', d.id)
+          from public.daily_sales_summary d
+         where d.id = ${day.id} and not exists (select 1 from public.sale_posting_failures x where x.sales_day_id = d.id and (d.closed_at is null or x.created_at >= d.closed_at))`;
+    }
     if (!row.notify || (f.transient && row.attempts < TRANSIENT_ATTEMPTS_BEFORE_ALERT)) return;
     await notifyFinance(tx, day, {
       title: status === "needs_person" ? "Sales day waiting to be posted" : "Sales day not posted",
