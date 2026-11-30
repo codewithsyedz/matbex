@@ -227,7 +227,7 @@ The localized pages are ProfitLoss, BalanceSheet, CashFlow, TrialBalance (page),
 
 **Fix:**
 - In the short term, show a single "Sales → books" pipeline per day on the Close page and the dashboards. Its columns would be POS total, Day-end closed, Posted and Approved, with a fix action in each column.
-- In the long term, carry out the Wafeq comparison's recommendation #4: the worker posts day-end automatically, and the night summary becomes review-only.
+- In the long term, carry out the Wafeq comparison's recommendation #4: the worker posts closed days automatically. (Corrected 2026-11-30: the night summary plays no part; see section 4.1 of the comparison.)
 - Consider auto-approving system-generated Daily Sales journals. They are not manual entries, and requiring approval for them hides revenue.
 
 ### P8. Expenses and supplier bills are two separate flows (M)
