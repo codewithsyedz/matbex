@@ -48,6 +48,7 @@ const today = async (tx: postgres.TransactionSql) =>
 
 /** A throwaway user in this business with one role (rolled back with the test). */
 async function userWithRole(tx: postgres.TransactionSql, role: "accountant" | "cashier") {
+  await tx`select set_config('request.jwt.claims', '{}', true)`;
   const [u] = await tx<{ id: string }[]>`insert into auth.users (email) values (${`ledger-test-${randomUUID()}@matbex.test`}) returning id`;
   await tx`insert into public.profiles (id, tenant_id) values (${u.id}, ${fx!.tenantId})
            on conflict (id) do update set tenant_id = excluded.tenant_id`;
@@ -160,5 +161,81 @@ test("roles: a cashier cannot post; an accountant can't void; an accountant's en
 
     const posted = await createJournalEntry(entry(d), as(fx!.ownerId));
     await rejects(voidJournalEntry(posted.id, { restaurantId: fx!.restaurantId, reason: "no" }, as(accountant)), code("role_forbidden"));
+  });
+});
+
+/** An entry whose lines are written directly, the way the posting functions do it. */
+async function directEntry(tx: postgres.TransactionSql, sub: string, pendingLines: boolean) {
+  await tx`select set_config('request.jwt.claims', ${JSON.stringify(as(sub))}, true)`;
+  const day = await today(tx);
+  const [b] = await tx<{ id: string; approval_status: string; is_posted: boolean; approved_by: string | null }[]>`
+    insert into public.journal_entry_batches (tenant_id, batch_date, description, entry_type, created_by, is_posted, posted_at, posted_by,
+                                              approval_status, approved_by, approved_at, pending_lines)
+    values (${fx!.tenantId}, ${day}, 'direct entry test', 'adjustment', ${sub}, true, now(), ${sub}, 'approved', ${sub}, now(),
+            case when ${pendingLines}::boolean then '[]'::jsonb end)
+    returning id, approval_status, is_posted, approved_by`;
+  return b;
+}
+async function addLines(tx: postgres.TransactionSql, batchId: string) {
+  const day = await today(tx);
+  for (const [account, debit, credit] of [[fx!.a, 50, null], [fx!.b, null, 50]] as const) {
+    await tx`insert into public.account_transactions (tenant_id, account_id, transaction_date, debit, credit, description, reference_type, reference_id, batch_id, created_by)
+             values (${fx!.tenantId}, ${account}, ${day}, ${debit}, ${credit}, 'direct entry test', 'correction', ${batchId}, ${batchId}, ${fx!.ownerId})`;
+  }
+}
+const notified = async (tx: postgres.TransactionSql, id: string) =>
+  (await tx<{ n: number }[]>`select count(*)::int as n from public.in_app_notifications where entity_id = ${id} and action_type = 'journal_entry_pending'`)[0].n;
+const statusOf = async (tx: postgres.TransactionSql, id: string) =>
+  (await tx<{ approval_status: string; is_posted: boolean }[]>`select approval_status, is_posted from public.journal_entry_batches where id = ${id}`)[0];
+
+test("an entry whose lines are written directly is not pending; one with waiting lines is", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    for (const role of ["accountant", "cashier"] as const) {
+      const sub = await userWithRole(tx, role);
+      const direct = await directEntry(tx, sub, false);
+      ok(direct.approval_status === "approved" && direct.is_posted && direct.approved_by === null);
+      strictEqual(await notified(tx, direct.id), 0);
+      // Claiming to be approved does not help an entry whose lines are waiting.
+      const waiting = await directEntry(tx, sub, true);
+      ok(waiting.approval_status === "pending" && !waiting.is_posted && waiting.approved_by === null);
+      ok((await notified(tx, waiting.id)) >= 1);
+    }
+    strictEqual((await directEntry(tx, fx!.ownerId, false)).approved_by, fx!.ownerId);
+  });
+});
+
+test("an old pending entry already in the ledger can be acknowledged, not rejected or approved", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const entryAsBefore = async (live: boolean) => {
+      const b = await directEntry(tx, fx!.ownerId, false);
+      await tx`update public.journal_entry_batches set approval_status = 'pending', is_posted = false, approved_by = null where id = ${b.id}`;
+      if (live) await addLines(tx, b.id);
+      return b.id;
+    };
+    const call = (q: (sp: postgres.TransactionSql) => Promise<unknown>) => tx.savepoint(async (sp) => {
+      await sp`select set_config('request.jwt.claims', ${JSON.stringify(as(fx!.ownerId))}, true)`;
+      await q(sp as unknown as postgres.TransactionSql);
+    });
+    const id = await entryAsBefore(true);
+    await rejects(call((sp) => sp`select public.reject_journal_entry(${id}::uuid, 'not ours')`), /already in the ledger/);
+    await rejects(call((sp) => sp`select public.approve_journal_entry(${id}::uuid)`), /no lines to post/);
+    strictEqual((await statusOf(tx, id)).approval_status, "pending");
+    const cashier = await userWithRole(tx, "cashier");
+    await rejects(tx.savepoint(async (sp) => {
+      await sp`select set_config('request.jwt.claims', ${JSON.stringify(as(cashier))}, true)`;
+      await sp`select public.acknowledge_posted_journal_entry(${id}::uuid)`;
+    }), /Only owners or managers/);
+    await call((sp) => sp`select public.acknowledge_posted_journal_entry(${id}::uuid)`);
+    const after = await statusOf(tx, id);
+    ok(after.approval_status === "approved" && after.is_posted);
+    const [audit] = await tx<{ n: number }[]>`select count(*)::int as n from public.audit_logs where entity_id::text = ${id} and action = 'JOURNAL_ENTRY_ACKNOWLEDGED'`;
+    strictEqual(audit.n, 1);
+    // Nothing in the ledger: rejecting is right, acknowledging is not.
+    const empty = await entryAsBefore(false);
+    await rejects(call((sp) => sp`select public.acknowledge_posted_journal_entry(${empty}::uuid)`), /Nothing to acknowledge/);
+    await call((sp) => sp`select public.reject_journal_entry(${empty}::uuid, 'empty')`);
+    strictEqual((await statusOf(tx, empty)).approval_status, "rejected");
   });
 });
