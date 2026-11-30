@@ -3979,6 +3979,115 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_reminder_log: {
+        Row: {
+          amount_due: number
+          amount_overdue: number
+          created_at: string
+          customer_id: string
+          detail: string | null
+          id: number
+          period_key: string
+          restaurant_id: string
+          sent: boolean
+          sent_to: string
+          tenant_id: string
+        }
+        Insert: {
+          amount_due: number
+          amount_overdue: number
+          created_at?: string
+          customer_id: string
+          detail?: string | null
+          id?: number
+          period_key: string
+          restaurant_id: string
+          sent: boolean
+          sent_to: string
+          tenant_id: string
+        }
+        Update: {
+          amount_due?: number
+          amount_overdue?: number
+          created_at?: string
+          customer_id?: string
+          detail?: string | null
+          id?: number
+          period_key?: string
+          restaurant_id?: string
+          sent?: boolean
+          sent_to?: string
+          tenant_id?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "credit_reminder_log_customer_id_fkey"
+              columns: ["customer_id"]
+              isOneToOne: false
+              referencedRelation: "customers"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "credit_reminder_log_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: false
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "credit_reminder_log_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      credit_reminder_settings: {
+        Row: {
+          enabled: boolean
+          min_days_overdue: number
+          reply_to: string | null
+          restaurant_id: string
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          min_days_overdue?: number
+          reply_to?: string | null
+          restaurant_id: string
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          min_days_overdue?: number
+          reply_to?: string | null
+          restaurant_id?: string
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+            {
+              foreignKeyName: "credit_reminder_settings_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: true
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "credit_reminder_settings_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       cron_auth_tokens: {
         Row: {
           created_at: string
@@ -22893,6 +23002,11 @@ export type Database = {
         | {
         Args: never
         Returns: string
+      }
+      customer_balance_formula:
+        | {
+        Args: { _customer_id: string }
+        Returns: number
       }
       customer_receivable_account:
         | {

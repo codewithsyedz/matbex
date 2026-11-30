@@ -23,6 +23,7 @@ const LABEL: Record<string, { label: string; about: string; featured?: boolean }
   "zatca-clearance-worker": { label: "ZATCA clearance", about: "Sends invoices to ZATCA" },
   "zatca-device-monitor": { label: "ZATCA device monitor", about: "Checks device certificates" },
   "zatca-chain-integrity-check": { label: "ZATCA chain check", about: "Verifies the invoice hash chain" },
+  "credit-reminders": { label: "Credit reminders", about: "Weekly overdue statements to credit customers (opt-in)" },
   "ledger-balance-check": { label: "Ledger check", about: "Account balances, journal entry numbers, integrity log" },
   "accountant-pending-alerts": { label: "Accountant alerts", about: "Emails accountants their pending work" },
   "sync-branch-billing": { label: "Branch billing sync", about: "Billed branches per business" },

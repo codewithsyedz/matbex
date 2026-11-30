@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getCustomerAging, type AgingBucketKey } from "@/lib/api/credit";
 import { BalanceReviewCard } from "@/components/credit/BalanceReviewCard";
+import { ReminderSettingsCard } from "@/components/credit/ReminderSettingsCard";
 
 const KEYS: AgingBucketKey[] = ["current", "d31_60", "d61_90", "d90_plus"];
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -127,6 +128,7 @@ export default function CustomerAging() {
           </Card>
         </>
       )}
+      {restaurantId && <ReminderSettingsCard restaurantId={restaurantId} />}
     </div>
   );
 }

@@ -46,6 +46,8 @@ const TENANT_PRIVATE_TABLES = [
   "bank_statement_imports",
   "bank_statement_lines",
   "customer_balance_repairs",
+  "credit_reminder_log",
+  "credit_reminder_settings",
   "journal_entries",
   "ledger_entry_counters",
   "ledger_integrity_violations",

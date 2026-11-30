@@ -9,10 +9,11 @@
 import type { FastifyInstance } from "fastify";
 import { requireUser } from "../shared/auth.js";
 import {
-  adjustmentBody, createInvoiceBody, editInvoiceBody, idParams, paymentBody, repairBody, restaurantQuery, revertBody, statementQuery, writeOffBody,
+  adjustmentBody, createInvoiceBody, editInvoiceBody, idParams, paymentBody, reminderSettingsBody, repairBody, restaurantQuery, revertBody, statementQuery, writeOffBody,
   type AdjustmentInput, type CreateInvoiceInput, type EditInvoiceInput, type PaymentInput, type WriteOffInput,
 } from "./credit.schema.js";
 import { balanceCheck, customerAging, customerStatement, repairBalance } from "./credit.reports.service.js";
+import { getReminderSettings, saveReminderSettings, type ReminderSettings } from "./credit.reminders.js";
 import {
   addAdjustment, createInvoice, deleteInvoice, editInvoice, payInvoice, paySale, revertWriteOff, writeOffSale,
 } from "./credit.service.js";
@@ -61,4 +62,11 @@ export async function creditRoutes(app: FastifyInstance) {
   app.post<Id & { Body: { restaurantId: string; reason: string; transactions: number } }>("/credit/customers/:id/repair-balance",
     { schema: { params: idParams, body: repairBody }, config },
     async (req) => repairBalance(req.params.id, req.body, await requireUser(req)));
+
+  // Overdue statement emails: opt-in per restaurant (read: owner/manager/accountant, save: owner/manager).
+  app.get<{ Querystring: { restaurantId: string } }>("/credit/reminder-settings", { schema: { querystring: restaurantQuery }, config },
+    async (req) => getReminderSettings(req.query.restaurantId, await requireUser(req)));
+
+  app.put<{ Body: { restaurantId: string } & ReminderSettings }>("/credit/reminder-settings", { schema: { body: reminderSettingsBody }, config },
+    async (req) => saveReminderSettings(req.body, await requireUser(req)));
 }

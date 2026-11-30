@@ -161,3 +161,20 @@ export async function repairCustomerBalance(customerId: string, input: { restaur
     `/credit/customers/${customerId}/repair-balance`, { body: input });
   return data;
 }
+
+export interface ReminderSettings {
+  enabled: boolean;
+  minDaysOverdue: 30 | 60 | 90;
+  replyTo: string | null;
+}
+
+export async function getReminderSettings(restaurantId: string) {
+  const { data } = await apiRequest<ReminderSettings & { wouldReceive: number; lastRunAt: string | null; sentLast7Days: number }>(
+    `/credit/reminder-settings?restaurantId=${encodeURIComponent(restaurantId)}`);
+  return data;
+}
+
+export async function saveReminderSettings(input: { restaurantId: string } & ReminderSettings) {
+  const { data } = await apiRequest<ReminderSettings>("/credit/reminder-settings", { method: "PUT", body: input });
+  return data;
+}

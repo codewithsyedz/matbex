@@ -18,6 +18,16 @@ export type PayMethod = "cash" | "card" | "bank_transfer" | "cheque" | "other";
 
 export const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
 export const restaurantQuery = { type: "object", required: ["restaurantId"], properties: { restaurantId: uuid } } as const;
+/** PUT /api/v1/credit/reminder-settings (owner/manager): overdue statement emails, off by default. */
+export const reminderSettingsBody = {
+  type: "object", additionalProperties: false, required: ["restaurantId", "enabled", "minDaysOverdue"],
+  properties: {
+    restaurantId: uuid,
+    enabled: { type: "boolean" },
+    minDaysOverdue: { type: "integer", enum: [30, 60, 90] },
+    replyTo: { type: "string", maxLength: 254, nullable: true },
+  },
+} as const;
 /** POST /api/v1/credit/customers/:id/repair-balance (owner): `transactions` is the figure reviewed. */
 export const repairBody = {
   type: "object", additionalProperties: false, required: ["restaurantId", "reason", "transactions"],

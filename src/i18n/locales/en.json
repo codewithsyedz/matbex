@@ -4055,5 +4055,19 @@
     "repair": "Set balance to {{amount}}",
     "done": "Balance repaired: now {{amount}}",
     "failed": "Could not repair the balance"
+  },
+  "arReminders": {
+    "title": "Overdue statement emails",
+    "description": "Once a week (Sunday morning), email each credit customer with an overdue amount their statement. Off until you switch it on.",
+    "enable": "Send weekly overdue statements",
+    "threshold": "Email when an amount is older than",
+    "days": "{{count}} days",
+    "replyTo": "Replies go to (optional)",
+    "status": "{{count}} customer(s) with an email address would receive one now.",
+    "lastWeek": "{{count}} sent in the last 7 days.",
+    "ownerOnly": "Only the owner or a manager can change this.",
+    "savedOn": "Weekly overdue statements are on",
+    "savedOff": "Overdue statement emails are off",
+    "failed": "Could not save"
   }
 }

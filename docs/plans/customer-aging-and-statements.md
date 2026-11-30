@@ -58,7 +58,12 @@ A rolled-back dry run on staging showed the shared formula reproduces all 13 sto
 
 The statement shows a warning when its total and the stored balance disagree. It doesn't silently use either figure. The options that were considered: either stop custom invoices from covering sales that are (or later get) linked to another invoice, or base `recompute_customer_balance` on events. The account itself needs a manual review.
 
+## Overdue statement emails (built 2026-11-30, opt-in, off by default)
+
+- **Settings per restaurant:** `credit_reminder_settings` (on/off, threshold of 30, 60 or 90 days, reply-to address). Owners and managers set them on the aging page (`GET/PUT /api/v1/credit/reminder-settings`). The page shows how many customers would receive an email.
+- **The job:** the `credit-reminders` server function, Sundays 09:00 Riyadh (`server/src/jobs/schedules.ts`). It emails each customer who has an email address and an amount older than the threshold: what they owe by age, and their last 90 days of activity. One email per customer per ISO week (`credit_reminder_log`). Emails go through `server/src/email/send.ts`, which respects the suppression list and staging's allow-list.
+- **Code:** `server/src/modules/credit/credit.reminders.ts`, tests in `credit.reminders.db_test.ts`.
+
 ## Not done
 
-- Scheduled reminders and emailing statements. The reminders job would go in `server/src/jobs/schedules.ts`, sending through `server/src/email/send.ts`.
 - Aging as of a past date. Today the report is as of today.

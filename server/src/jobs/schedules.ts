@@ -20,6 +20,8 @@ export const DEFAULT_FUNCTION_SCHEDULES: Record<string, string | null> = {
   "nightly-invoice-ledger-scan": "0 3 * * *",
   // Account balances vs the ledger (corrections logged), journal entry numbering, integrity report.
   "ledger-balance-check": "15 * * * *",
+  // Overdue statement emails to credit customers; only restaurants that switched it on (credit_reminder_settings).
+  "credit-reminders": "0 9 * * 0",
   "zatca-chain-integrity-check": "0 4 * * *",
   "send-expiry-alerts": "0 8 * * *",
   "send-salary-reminder": "0 9 * * *",
