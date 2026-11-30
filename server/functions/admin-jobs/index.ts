@@ -24,6 +24,8 @@ const LABEL: Record<string, { label: string; about: string; featured?: boolean }
   "zatca-device-monitor": { label: "ZATCA device monitor", about: "Checks device certificates" },
   "zatca-chain-integrity-check": { label: "ZATCA chain check", about: "Verifies the invoice hash chain" },
   "credit-reminders": { label: "Credit reminders", about: "Weekly overdue statements to credit customers (opt-in)" },
+  "post-closed-sales-days": { label: "Sales day posting", about: "Posts closed sales days to the ledger, with retries" },
+  "missing-sales-day-alerts": { label: "Missing sales days", about: "Tells finance users about days with POS sales and no Day-End" },
   "ledger-balance-check": { label: "Ledger check", about: "Account balances, journal entry numbers, integrity log" },
   "accountant-pending-alerts": { label: "Accountant alerts", about: "Emails accountants their pending work" },
   "sync-branch-billing": { label: "Branch billing sync", about: "Billed branches per business" },

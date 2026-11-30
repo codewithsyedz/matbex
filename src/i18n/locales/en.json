@@ -4069,5 +4069,22 @@
     "savedOn": "Weekly overdue statements are on",
     "savedOff": "Overdue statement emails are off",
     "failed": "Could not save"
+  },
+  "salesPosting": {
+    "settings": "Posting settings",
+    "description": "Closed days post to the ledger by themselves, usually within 10 minutes. Choose each branch's revenue account, or switch automatic posting off for a branch.",
+    "auto": "Post automatically",
+    "account": "Revenue account",
+    "standard": "Standard sales account (4000)",
+    "saved": "Posting settings saved",
+    "saveFailed": "Could not save",
+    "waiting": "This day will post to the ledger by itself in a few minutes.",
+    "autoOff": "Automatic posting is off for this branch. Post this day yourself.",
+    "retry": "Next try at {{time}}.",
+    "stuck": "{{count}} other closed day(s) not in the ledger ({{total}}): {{dates}}",
+    "older": "{{count}} older closed day(s) not in the ledger ({{total}}). They never post by themselves.",
+    "posted": "Sales posted to {{account}}",
+    "nothingToPost": "No sales on this day: nothing to post",
+    "closedWithoutFinance": "Day closed. A manager, owner or accountant will post it to the ledger."
   }
 }

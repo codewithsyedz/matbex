@@ -29,12 +29,11 @@ interface Props {
   lookbackDays?: number;
 }
 
-const AI_CHOOSES = "__ai__";
+const BRANCH_ACCOUNT = "__branch__";
 
 /**
  * Posts every closed, unposted day's net sales to the ledger. lookbackDays 0 (default): every
- * such day, however old. The revenue account is either chosen by the AI per day (it asks when
- * unsure, and those days are left for confirmation) or one account a person picks for all.
+ * such day, however old. The revenue account is each branch's own (or 4000), or one a person picks for all.
  */
 export function AutoPostNetSalesButton({ date, branchId, lookbackDays = 0 }: Props) {
   const [open, setOpen] = useState(false);
@@ -56,9 +55,9 @@ export function AutoPostNetSalesButton({ date, branchId, lookbackDays = 0 }: Pro
       return (data || []) as Array<{ id: string; account_code: string; account_name: string }>;
     },
   });
-  // Default: the standard sales account (4000) when there is one, else let the AI choose.
+  // Default: each branch's own revenue account.
   const choice =
-    accountChoice || revenueAccounts.find((a) => a.account_code === "4000")?.id || AI_CHOOSES;
+    accountChoice || BRANCH_ACCOUNT;
   const autoPost = useAutoPostDailySales();
   const { format: formatCurrency } = useCurrency();
 
@@ -112,7 +111,7 @@ export function AutoPostNetSalesButton({ date, branchId, lookbackDays = 0 }: Pro
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={AI_CHOOSES}>Let the AI choose for each day (asks when unsure)</SelectItem>
+                    <SelectItem value={BRANCH_ACCOUNT}>Each branch's own account (or 4000)</SelectItem>
                     {revenueAccounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
                         {a.account_code} · {a.account_name}
@@ -121,8 +120,8 @@ export function AutoPostNetSalesButton({ date, branchId, lookbackDays = 0 }: Pro
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground">
-                  {choice === AI_CHOOSES
-                    ? "Days the AI is unsure about are left for you to confirm."
+                  {choice === BRANCH_ACCOUNT
+                    ? "Set per branch under Sales → Day-End → Posting settings. Delivery sales still go to the delivery sales account."
                     : "Every day below is posted to this account. Delivery sales still go to the delivery sales account, and VAT is calculated as usual."}
                 </p>
               </div>
@@ -154,7 +153,7 @@ export function AutoPostNetSalesButton({ date, branchId, lookbackDays = 0 }: Pro
             <Button
               disabled={pending.length === 0 || autoPost.isPending}
               onClick={() =>
-                autoPost.mutate({ days: pending, accountId: choice === AI_CHOOSES ? null : choice }, {
+                autoPost.mutate({ days: pending, accountId: choice === BRANCH_ACCOUNT ? null : choice }, {
                   onSuccess: ({ failures }) => {
                     if (failures.length === 0) setOpen(false);
                   },

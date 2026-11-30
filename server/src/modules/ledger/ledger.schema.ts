@@ -101,3 +101,17 @@ export interface JournalEntryResult {
   lineCount: number;
   reversalOf?: string;
 }
+
+/** POST /ledger/sales-days/:id/post, GET and PUT /ledger/sales-posting (sales-posting.ts). */
+export const postSalesDayBody = {
+  type: "object",
+  additionalProperties: false,
+  properties: { revenueAccountId: { ...uuid, nullable: true }, onClose: { type: "boolean" } },
+} as const;
+export const salesPostingQuery = { type: "object", required: ["restaurantId"], properties: { restaurantId: uuid } } as const;
+export const saveSalesPostingBody = {
+  type: "object",
+  additionalProperties: false,
+  required: ["restaurantId", "branchId", "autoPost", "revenueAccountId"],
+  properties: { restaurantId: uuid, branchId: uuid, autoPost: { type: "boolean" }, revenueAccountId: { ...uuid, nullable: true } },
+} as const;

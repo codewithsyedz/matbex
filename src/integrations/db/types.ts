@@ -1524,6 +1524,65 @@ export type Database = {
             },
           ]
       }
+      branch_sales_posting: {
+        Row: {
+          auto_post: boolean
+          branch_id: string
+          restaurant_id: string
+          revenue_account_id: string | null
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          auto_post?: boolean
+          branch_id: string
+          restaurant_id: string
+          revenue_account_id?: string | null
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auto_post?: boolean
+          branch_id?: string
+          restaurant_id?: string
+          revenue_account_id?: string | null
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+            {
+              foreignKeyName: "branch_sales_posting_branch_id_fkey"
+              columns: ["branch_id"]
+              isOneToOne: true
+              referencedRelation: "branches"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "branch_sales_posting_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: false
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "branch_sales_posting_revenue_account_id_fkey"
+              columns: ["revenue_account_id"]
+              isOneToOne: false
+              referencedRelation: "chart_of_accounts"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "branch_sales_posting_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       branches: {
         Row: {
           address: string | null
@@ -5017,6 +5076,8 @@ export type Database = {
           branch_id: string | null
           card_sales: number
           cash_sales: number
+          closed_at: string | null
+          closed_by: string | null
           created_at: string
           created_by: string
           delivery_sales: number
@@ -5049,6 +5110,8 @@ export type Database = {
           branch_id?: string | null
           card_sales?: number
           cash_sales?: number
+          closed_at?: string | null
+          closed_by?: string | null
           created_at?: string
           created_by: string
           delivery_sales?: number
@@ -5081,6 +5144,8 @@ export type Database = {
           branch_id?: string | null
           card_sales?: number
           cash_sales?: number
+          closed_at?: string | null
+          closed_by?: string | null
           created_at?: string
           created_by?: string
           delivery_sales?: number
@@ -16941,6 +17006,119 @@ export type Database = {
         }
         Relationships: []
       }
+      sales_day_missing_alerts: {
+        Row: {
+          branch_id: string | null
+          created_at: string
+          id: number
+          restaurant_id: string
+          sales_date: string
+          tenant_id: string
+        }
+        Insert: {
+          branch_id?: string | null
+          created_at?: string
+          id?: number
+          restaurant_id: string
+          sales_date: string
+          tenant_id: string
+        }
+        Update: {
+          branch_id?: string | null
+          created_at?: string
+          id?: number
+          restaurant_id?: string
+          sales_date?: string
+          tenant_id?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "sales_day_missing_alerts_branch_id_fkey"
+              columns: ["branch_id"]
+              isOneToOne: false
+              referencedRelation: "branches"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "sales_day_missing_alerts_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: false
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "sales_day_missing_alerts_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
+      sales_day_postings: {
+        Row: {
+          attempts: number
+          error_code: string | null
+          error_message: string | null
+          last_attempt_at: string
+          next_attempt_at: string | null
+          notified_at: string | null
+          posted_by: string | null
+          restaurant_id: string
+          sales_day_id: string
+          status: string
+          tenant_id: string
+        }
+        Insert: {
+          attempts?: number
+          error_code?: string | null
+          error_message?: string | null
+          last_attempt_at?: string
+          next_attempt_at?: string | null
+          notified_at?: string | null
+          posted_by?: string | null
+          restaurant_id: string
+          sales_day_id: string
+          status: string
+          tenant_id: string
+        }
+        Update: {
+          attempts?: number
+          error_code?: string | null
+          error_message?: string | null
+          last_attempt_at?: string
+          next_attempt_at?: string | null
+          notified_at?: string | null
+          posted_by?: string | null
+          restaurant_id?: string
+          sales_day_id?: string
+          status?: string
+          tenant_id?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "sales_day_postings_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: false
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "sales_day_postings_sales_day_id_fkey"
+              columns: ["sales_day_id"]
+              isOneToOne: true
+              referencedRelation: "daily_sales_summary"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "sales_day_postings_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       sales_items: {
         Row: {
           branch_id: string | null
@@ -23898,6 +24076,11 @@ export type Database = {
         Args: { p_deposit_date?: unknown }
         Returns: string
       }
+      post_closed_sales_day:
+        | {
+        Args: { p_sales_id?: unknown }
+        Returns: string
+      }
       post_customer_credit_to_ledger:
         | {
         Args: { p_adjustment_id?: unknown }
@@ -24506,6 +24689,11 @@ export type Database = {
         | {
         Args: { _restaurant_id?: unknown }
         Returns: Json
+      }
+      sales_day_has_live_lines:
+        | {
+        Args: { p_sales_id: string }
+        Returns: boolean
       }
       sales_price_variance:
         | {

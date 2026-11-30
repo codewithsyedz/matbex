@@ -3,7 +3,7 @@ import { db } from "@/integrations/db/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatZonedYMD } from "@/lib/timezone";
 import { toast } from "sonner";
-import { AiIncomeNeedsReviewError, postSalesToConfirmedAccount, postSalesWithAi } from "@/lib/aiIncomeJournal";
+import { postSalesDay } from "@/lib/api/salesPosting";
 
 export interface PendingSalesDay {
   id: string;
@@ -68,32 +68,21 @@ export function useAutoPostDailySales() {
 
   return useMutation({
     mutationFn: async (input: PendingSalesDay[] | { days: PendingSalesDay[]; accountId: string | null }) => {
-      // accountId: the revenue account a person chose for all these days (posted as confirmed);
-      // null: the AI chooses per day and asks when unsure.
+      // accountId: one revenue account for all these days; null: each branch's own account.
       const { days, accountId } = Array.isArray(input) ? { days: input, accountId: null } : input;
       let posted = 0;
       const failures: string[] = [];
-      const toConfirm: string[] = [];
       for (const day of days) {
         try {
-          if (accountId) await postSalesToConfirmedAccount(day.id, accountId);
-          else await postSalesWithAi(day.id);
+          await postSalesDay(day.id, { revenueAccountId: accountId });
           posted++;
         } catch (error) {
-          // A person confirms the revenue account on the day's Day-End screen; never here.
-          if (error instanceof AiIncomeNeedsReviewError) toConfirm.push(day.salesDate);
-          else failures.push(`${day.salesDate}: ${error instanceof Error ? error.message : "AI posting failed"}`);
+          failures.push(`${day.salesDate}: ${error instanceof Error ? error.message : "Posting failed"}`);
         }
       }
-      return { posted, failures, toConfirm };
+      return { posted, failures };
     },
-    onSuccess: ({ posted, failures, toConfirm }) => {
-      if (toConfirm.length > 0) {
-        toast.info(`${toConfirm.length} day(s) need you to confirm the revenue account`, {
-          description: `Open Sales → Day-End for: ${toConfirm.slice(0, 5).join(", ")}`,
-          duration: 15000,
-        });
-      }
+    onSuccess: ({ posted, failures }) => {
       if (failures.length === 0) {
         if (posted > 0) toast.success(`${posted} day(s) of net sales posted to the ledger`);
       } else {
@@ -103,6 +92,7 @@ export function useAutoPostDailySales() {
       }
       for (const key of [
         "auto-post-daily-sales",
+        "sales-posting",
         "daily-ledger-posting",
         "daily-profit",
         "profit-loss",

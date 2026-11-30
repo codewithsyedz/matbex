@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/integrations/db/client";
-import { AiIncomeNeedsReviewError, postSalesWithAi, promptConfirmSalesAccount } from "@/lib/aiIncomeJournal";
+import { postSalesDay } from "@/lib/api/salesPosting";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatZonedYMD } from "@/lib/timezone";
 import { toast } from "sonner";
@@ -137,7 +137,7 @@ export function useDailyLedgerPosting(date: Date, branchId: string | null) {
 
 async function postItem(item: DailyPostingItem, tenantId?: string | null, branchId?: string | null) {
   if (item.kind === "sales") {
-    await postSalesWithAi(item.id);
+    await postSalesDay(item.id);
   } else if (item.kind === "adjustment") {
     const { error } = await db.rpc("post_day_end_adjustment_to_ledger", { p_adjustment_id: item.id });
     if (error) throw error;
@@ -181,11 +181,7 @@ export function usePostDailyLedger(date: Date, branchId: string | null) {
       toast.success("Posted to ledger");
       invalidate();
     },
-    onError: (e: any, item) => {
-      if (e instanceof AiIncomeNeedsReviewError) {
-        promptConfirmSalesAccount(item.id, e.result, toast, invalidate);
-        return;
-      }
+    onError: (e: any) => {
       toast.error("Posting failed", { description: e?.message });
     },
   });
@@ -194,25 +190,17 @@ export function usePostDailyLedger(date: Date, branchId: string | null) {
     mutationFn: async (items: DailyPostingItem[]) => {
       let posted = 0;
       const failures: string[] = [];
-      const toConfirm: string[] = [];
       for (const item of items) {
         try {
           await postItem(item, profile?.tenant_id, branchKey);
           posted++;
         } catch (e: any) {
-          if (e instanceof AiIncomeNeedsReviewError) toConfirm.push(item.label);
-          else failures.push(`${item.label}: ${e?.message || "failed"}`);
+          failures.push(`${item.label}: ${e?.message || "failed"}`);
         }
       }
-      return { posted, failures, toConfirm };
+      return { posted, failures };
     },
-    onSuccess: ({ posted, failures, toConfirm }) => {
-      if (toConfirm.length > 0) {
-        toast.info(`${toConfirm.length} sales day(s) need you to confirm the revenue account`, {
-          description: `Post each one on its own to confirm: ${toConfirm.slice(0, 3).join(" · ")}`,
-          duration: 15000,
-        });
-      }
+    onSuccess: ({ posted, failures }) => {
       if (failures.length === 0) {
         if (posted > 0) toast.success(`${dateStr}: ${posted} entries posted to the ledger`);
       } else {

@@ -69,7 +69,9 @@ import {
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
-import { postSalesWithAi, AiIncomeNeedsReviewError, promptConfirmSalesAccount } from "@/lib/aiIncomeJournal";
+import { postSalesDay } from "@/lib/api/salesPosting";
+import { ApiError } from "@/lib/api/http";
+import { SalesPostingPanel } from "@/components/sales/SalesPostingPanel";
 
 interface DeliveryEntry {
   platform: DeliveryPlatform;
@@ -380,7 +382,7 @@ export function DailySalesRecorder() {
         id: dailySales.id,
         varianceNotes: hasVariance && varianceNotes ? varianceNotes : undefined,
       });
-      await handlePostToLedger();
+      await handlePostToLedger(true);
     } finally {
       setIsSaving(false);
     }
@@ -397,7 +399,7 @@ export function DailySalesRecorder() {
         id: dailySales.id,
         varianceNotes: composedNotes,
       });
-      await handlePostToLedger();
+      await handlePostToLedger(true);
       setChecklistOpen(false);
     } finally {
       setIsSaving(false);
@@ -479,28 +481,31 @@ export function DailySalesRecorder() {
     });
   };
 
-  const handlePostToLedger = async () => {
+  /**
+   * Posts the closed day now. On closing it is only a first try: the server posts closed days by
+   * itself within minutes and keeps trying, so a failure here is shown but never loses the day.
+   */
+  const handlePostToLedger = async (onClose = false) => {
     if (!dailySales?.id) return;
-    
+
     setIsPostingToLedger(true);
     try {
-      const result = await postSalesWithAi(dailySales.id);
-      
-      toast.success(t('app.dailySalesRecorder.aiSalesPosted', {
-        account: `${result.account.code} · ${result.account.name}`,
-        confidence: Math.round(result.confidence * 100),
-      }));
+      const result = await postSalesDay(dailySales.id, { onClose });
+      if (result.posted) {
+        toast.success(result.account
+          ? t('salesPosting.posted', { account: `${result.account.code} · ${result.account.name}` })
+          : t('salesPosting.nothingToPost'));
+      } else {
+        toast.info(t('salesPosting.autoOff'));
+      }
       // Refresh data in-place instead of full reload
       queryClient.invalidateQueries({ queryKey: ["daily-sales"] });
       queryClient.invalidateQueries({ queryKey: ["day-end-adjustments"] });
       queryClient.invalidateQueries({ queryKey: ["day-end-adjustments-net"] });
       queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
     } catch (error: any) {
-      if (error instanceof AiIncomeNeedsReviewError) {
-        promptConfirmSalesAccount(dailySales.id, error.result, toast, () => {
-          queryClient.invalidateQueries({ queryKey: ["daily-sales"] });
-          queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
-        });
+      if (onClose && error instanceof ApiError && error.code === "role_forbidden") {
+        toast.info(t('salesPosting.closedWithoutFinance'));
         return;
       }
       console.error('Ledger posting error:', error);
@@ -530,6 +535,7 @@ export function DailySalesRecorder() {
       }
     } finally {
       setIsPostingToLedger(false);
+      queryClient.invalidateQueries({ queryKey: ["sales-posting"] });
     }
   };
 
@@ -1403,6 +1409,8 @@ export function DailySalesRecorder() {
             </CardContent>
           </Card>
 
+          <SalesPostingPanel restaurantId={restaurant.id} salesDayId={dailySales?.id ?? null} />
+
           {/* Actions */}
           <div className="flex justify-end gap-3">
             {!isLocked && (
@@ -1443,7 +1451,7 @@ export function DailySalesRecorder() {
             {/* Post to Ledger button - shown when day is closed but not yet posted */}
             {isLocked && dailySales?.id && !dailySales.ledger_posted && (
               <Button
-                onClick={handlePostToLedger}
+                onClick={() => void handlePostToLedger()}
                 disabled={isPostingToLedger}
                 className="gap-2"
                 variant="default"
