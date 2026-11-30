@@ -192,7 +192,7 @@ Legend: **Has** = built and reachable in the app; **Partial** = exists but narro
   2. Someone closes it (`validate_day_close`).
   3. Closing the day with no adjustment, or a finance user's click on Post or "Auto-post", calls the `generate-income-journal` function, which asks AI to choose the revenue account. At 82% confidence or more it posts through `apply_ai_income_account_and_post` → `post_daily_sales_to_ledger`; below that, or without AI, it posts nothing until a person confirms the account.
 
-  No trigger, schedule or worker posts a sales day. `run_daily_reconciliation` (nightly) only reports. COGS does post per sale line by trigger, so **an unposted day has its costs in the books without its revenue.**
+  No trigger, schedule or worker posts a sales day. `run_daily_reconciliation` (nightly) only reports. COGS can post per sale line by trigger, but staging's ledger has no such lines (costs there come through expenses and purchases). Day-end adjustments made before 13 November 2026 posted Dr 1000 / Cr 6999 for cash not rung in the POS, so **about half of the unposted days' money (SAR 113,379.10) is already in the books as cash and lower expense, with no revenue or VAT; posting those days without reversing it (`CUTOVER-DEA`) would count it twice.**
   Staging (mainly a production copy, 2026-11-30): of 273 closed days, 193 are posted and **80 are not** (one business, May to November). Another 79 branch-days have POS sales and no day record at all (four businesses; this includes test data). 143 of the 169 blocked or failed posting attempts were the AI being under 82% sure of the account, and 60 of the 80 unposted days have at least one refused or failed try. All 193 posted days went to account 4000.
 
 ### 4.2 Accountant-facing gaps
