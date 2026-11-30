@@ -48,6 +48,16 @@ export function closeRepository({ tx }: ServiceTx) {
       return r;
     },
 
+    /** Past days with an End of Day that was started but never closed. Today is still open. */
+    async endOfDayOpen(p: Period, today: string) {
+      const [r] = await tx<Sum[]>`
+        select count(*)::int as n, coalesce(sum(coalesce(x.total_sales, 0) + coalesce(x.account_sales, 0)), 0)::float8 as amount
+          from public.daily_sales_summary x
+         where ${rows(p)} and x.sales_date between ${p.start}::date and ${p.end}::date and x.sales_date < ${today}::date
+           and coalesce(x.status, '') not in ('closed', 'approved')`;
+      return r;
+    },
+
     async closedNotPosted(p: Period) {
       const [r] = await tx<Sum[]>`
         select count(*)::int as n, coalesce(sum(coalesce(x.total_sales, 0) + coalesce(x.account_sales, 0)), 0)::float8 as amount
@@ -163,7 +173,7 @@ export function closeRepository({ tx }: ServiceTx) {
            group by 1, 2),
         eod as (
           select x.sales_date as d, x.branch_id, sum(coalesce(x.total_sales, 0) + coalesce(x.account_sales, 0)) as total,
-                 bool_and(x.status in ('closed', 'approved')) as closed, bool_and(coalesce(x.ledger_posted, false)) as posted,
+                 bool_and(coalesce(x.status, '') in ('closed', 'approved')) as closed, bool_and(coalesce(x.ledger_posted, false)) as posted,
                  bool_and(coalesce(x.ledger_posted, false) and coalesce(b.approval_status, 'approved') = 'approved') as approved
             from public.daily_sales_summary x left join public.journal_entry_batches b on b.id = x.ledger_batch_id
            where ${rows(p)} and x.sales_date between ${p.start}::date and ${p.end}::date

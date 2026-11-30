@@ -98,6 +98,22 @@ test("rows count this month's items only, and the pipeline follows the day", asy
   });
 });
 
+test("an End of Day left open is its own row until the day is closed", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const count = async () => row(await get(fx!.ownerId, { branch: fx!.branchId }), "days_end_of_day_open");
+    strictEqual((await count()).count, 0);
+    const [s] = await tx<{ id: string }[]>`
+      insert into public.daily_sales_summary (tenant_id, restaurant_id, branch_id, sales_date, cash_sales, card_sales, created_by)
+      values (${fx!.tenantId}, ${fx!.restaurantId}, ${fx!.branchId}, '2019-03-07', 100, 15, ${fx!.ownerId}) returning id`;
+    const r = await count();
+    ok(r.status === "todo" && r.count === 1 && r.amount === 115);
+    strictEqual((await get(fx!.ownerId)).pipeline.find((x) => x.date === "2019-03-07")!.endOfDay, "open");
+    await tx`update public.daily_sales_summary set status = 'closed' where id = ${s.id}`;
+    strictEqual((await count()).status, "ok");
+  });
+});
+
 test("a locked month is ok", async (t) => {
   if (!fx) return t.skip("no local fixture");
   await rolledBack(async (tx) => {

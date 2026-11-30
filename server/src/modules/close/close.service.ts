@@ -35,6 +35,7 @@ export async function getChecklist(q: ChecklistQuery, claims: DbClaims & { sub: 
 
     const checks: CheckRow[] = [
       sum("days_without_end_of_day", await repo.daysWithoutEndOfDay(p), "/sales"),
+      sum("days_end_of_day_open", await repo.endOfDayOpen(p, today), "/sales"),
       sum("closed_days_not_posted", await repo.closedNotPosted(p), "/daily-profit"),
       sum("journals_pending_approval", await repo.journalsPending(p), "/accounting?tab=ledger"),
       sum("expenses_pending", await repo.expensesPending(p), "/expenses"),

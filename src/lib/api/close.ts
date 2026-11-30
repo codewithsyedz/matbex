@@ -6,7 +6,7 @@ import { apiRequest } from "./http";
 
 export type CheckKey = (typeof CHECK_KEYS)[number];
 export const CHECK_KEYS = [
-  "days_without_end_of_day", "closed_days_not_posted", "journals_pending_approval", "expenses_pending", "vat_splits_pending",
+  "days_without_end_of_day", "days_end_of_day_open", "closed_days_not_posted", "journals_pending_approval", "expenses_pending", "vat_splits_pending",
   "card_clearing_outstanding", "stock_count_posted", "overhead_accrual_posted", "payroll_not_posted", "vat_return",
   "trial_balance", "period_locked",
 ] as const;
