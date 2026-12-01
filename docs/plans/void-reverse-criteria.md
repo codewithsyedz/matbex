@@ -11,8 +11,8 @@ For ledger Phase B (COD-5, `docs/plans/ledger-integrity.md`) and the sprint's G2
 | # | Criterion | Status |
 |---|---|---|
 | 1.1 | Voiding or reversing acts on every line of the entry, in one transaction | Met: `voidJournalEntry`, `reverseJournalEntry` |
-| 1.2 | A reason of at least 3 characters is required, in the UI and on the server | Met in the UI. The server checks the length before trimming, so three spaces pass; check it after `trim()` |
-| 1.3 | No path voids a single line | **Gap:** `void_transaction(uuid, text)` still voids one line and is executable by `authenticated`, including accountants allowed to post journals. The screens no longer call it. Revoke it from `authenticated`, or make it void the whole entry |
+| 1.2 | A reason of at least 3 characters is required, in the UI and on the server | Met in the UI. The server checks the length before trimming, so three spaces pass; check it after `trim()` (COD-40) |
+| 1.3 | No path voids a single line | **Gap:** `void_transaction(uuid, text)` still voids one line and is executable by `authenticated`, including accountants allowed to post journals. The screens no longer call it. Revoke it from `authenticated` (COD-40). Don't make it void the whole entry: `delete_staff_advance_repayment` calls it once per leg |
 | 1.4 | Only owners and managers void or reverse; everyone else is told what to do | Server: met. UI: **gap**, accountants see no action and no explanation on manual entries |
 | 1.5 | A second void or reverse is refused | Server: met (`already_voided`, `already_reversed`). UI: **gap**, a reversed entry still offers Void and fails only after a reason is typed |
 
