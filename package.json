@@ -15,6 +15,7 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "lint:headings": "node ./scripts/check-heading-hierarchy.cjs",
+    "lint:finance-i18n": "node ./scripts/check-finance-i18n.cjs",
     "lint:edge-auth": "node ./scripts/check-edge-function-auth.cjs",
     "lint:types-drift": "node --env-file-if-exists=.env scripts/generate-db-types.mjs --check",
     "lint:boundaries": "eslint --config eslint.boundaries.config.js 'src/**/*.{ts,tsx}'",

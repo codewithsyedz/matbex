@@ -924,6 +924,7 @@
     "download": "Download Report",
     "export": "Export",
     "schedule": {
+      "button": "Schedule",
       "title": "Schedule Report Email",
       "description": "Set up automated email reports on your preferred schedule.",
       "email": "Email address",
