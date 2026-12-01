@@ -19,6 +19,8 @@ jobs:
         run: npm run lint:boundaries || true
       - name: Heading hierarchy
         run: npm run lint:headings
+      - name: Finance screens - Arabic / RTL (errors only in translated files)
+        run: npm run lint:finance-i18n
       - name: Public server-function auth allowlist
         run: npm run lint:edge-auth
       - name: Typecheck web

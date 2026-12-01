@@ -702,12 +702,12 @@ export default function Reports() {
             {hasEmailReports ? (
               <Button variant="outline" size="sm" onClick={() => setScheduleDialogOpen(true)} className="gap-1.5">
                 <CalendarClock className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("reports.schedule")}</span>
+                <span className="hidden sm:inline">{t("reports.schedule.button")}</span>
               </Button>
             ) : (
               <Button variant="outline" size="sm" disabled className="gap-1.5 opacity-50">
                 <Lock className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("reports.schedule")}</span>
+                <span className="hidden sm:inline">{t("reports.schedule.button")}</span>
                 <Badge variant="secondary" className="ml-1 text-[10px] px-1">Pro</Badge>
               </Button>
             )}
