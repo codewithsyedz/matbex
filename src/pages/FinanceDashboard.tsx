@@ -451,7 +451,7 @@ export default function FinanceDashboard() {
             </CardHeader>
             <CardContent className="grid gap-2">
               <QuickLink to="/accounting" icon={BookOpen} label="Chart of Accounts & Ledger" />
-              <QuickLink to="/reports" icon={FileText} label="Profit & Loss Reports" />
+              <QuickLink to="/reports/profit-loss" icon={FileText} label={t("app.profitLoss.title")} />
               <QuickLink to="/reports/trial-balance" icon={Scale} label="Trial Balance" />
               <QuickLink to="/reports/balance-sheet" icon={BookOpenCheck} label={t("app.balanceSheet.title")} />
               <QuickLink to="/reports/ap-aging" icon={Layers} label="Accounts Payable Aging" />
