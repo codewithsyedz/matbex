@@ -192,7 +192,7 @@ export default function CapitalStatementMatch() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 min-h-[56px]">
           <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
             <Link2 className="h-7 w-7" />
-            Bank Statement Match
+            Owner capital: statement match
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Reconcile partner bank statement lines against recorded capital injections and

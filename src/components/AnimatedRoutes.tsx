@@ -350,6 +350,11 @@ const TenantRoute = ({
   );
 };
 
+// Until the Close page (COD-17) and Approvals inbox (COD-26) land, their routes open the closest
+// existing screen.
+const CloseRedirect = () => <Navigate to="/accounting?tab=period-close" replace />;
+const ApprovalsRedirect = () => <Navigate to="/accounting" replace />;
+
 export function AnimatedRoutes() {
   const location = useLocation();
   usePageViewTracker();
@@ -1066,6 +1071,12 @@ export function AnimatedRoutes() {
         } />
         <Route path="/audit-logs" element={
           <TenantRoute Component={AuditLogs} />
+        } />
+        <Route path="/accounting/close" element={
+          <TenantRoute Component={CloseRedirect} />
+        } />
+        <Route path="/accounting/approvals" element={
+          <TenantRoute Component={ApprovalsRedirect} />
         } />
         <Route path="/accounting" element={
           <TenantRoute Component={Accounting} />
