@@ -199,6 +199,7 @@ Effort is in engineer-days. Each ticket lists its acceptance criteria.
 - Void or reverse whole entries, with a reason required.
 - A locked period offers "Reverse in current period".
 - Voided entries show a badge with who, when and why, and there is a visible "Show voided" toggle.
+- Full criteria, with what Phase B already meets: `docs/plans/void-reverse-criteria.md`.
 
 **G2. Entry points (1.5 d, after the Phase B route exists).**
 - A "Void / reverse entry" action from P&L drill-down, account drill-down, the journal list, and the expense and bill detail views.
