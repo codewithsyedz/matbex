@@ -2795,7 +2795,7 @@
       },
       "plCard": {
         "title": "Profit & Loss",
-        "description": "Profit is reported from the ledger only, so every screen shows the same figure. Open the Profit & Loss report for this period and branch.",
+        "description": "Profit is reported from the ledger. Open the Profit & Loss report for this period and branch.",
         "open": "Open Profit & Loss"
       }
     },
