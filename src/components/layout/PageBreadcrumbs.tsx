@@ -26,20 +26,27 @@ export const PageBreadcrumbs = memo(function PageBreadcrumbs() {
     <nav aria-label="Breadcrumb" className="container mx-auto max-w-7xl pt-4 pb-0">
       <Breadcrumb>
         <BreadcrumbList className="text-xs">
-          {crumbs.map((c) => (
-            <BreadcrumbItem key={c.href}>
-              {c.isLast ? (
-                <BreadcrumbPage className="font-normal">{t(`routes.${c.href}`, { defaultValue: c.label })}</BreadcrumbPage>
-              ) : (
-                <>
-                  <BreadcrumbLink asChild>
-                    <Link to={c.href}>{t(`routes.${c.href}`, { defaultValue: c.label })}</Link>
-                  </BreadcrumbLink>
-                  <BreadcrumbSeparator />
-                </>
-              )}
-            </BreadcrumbItem>
-          ))}
+          {crumbs.map((c) => {
+            const label = t(c.labelKey, { defaultValue: c.label });
+            return (
+              <BreadcrumbItem key={c.href ?? c.labelKey}>
+                {c.isLast ? (
+                  <BreadcrumbPage className="font-normal">{label}</BreadcrumbPage>
+                ) : (
+                  <>
+                    {c.href ? (
+                      <BreadcrumbLink asChild>
+                        <Link to={c.href}>{label}</Link>
+                      </BreadcrumbLink>
+                    ) : (
+                      <span>{label}</span>
+                    )}
+                    <BreadcrumbSeparator />
+                  </>
+                )}
+              </BreadcrumbItem>
+            );
+          })}
         </BreadcrumbList>
       </Breadcrumb>
     </nav>
