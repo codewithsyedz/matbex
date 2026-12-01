@@ -12,6 +12,7 @@ import {
   CheckCircle
 } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useTranslation } from "react-i18next";
 
 interface AdvancedReportMetricsProps {
   totalSales: number;
@@ -31,6 +32,7 @@ export function AdvancedReportMetrics({
   rangeDays,
 }: AdvancedReportMetricsProps) {
   const { format: formatCurrency } = useCurrency();
+  const { t } = useTranslation();
 
   // Calculate key metrics
   const primeCost = foodCost + laborCost;
@@ -40,21 +42,21 @@ export function AdvancedReportMetrics({
   const overheadPercent = totalSales > 0 ? (overheadCost / totalSales) * 100 : 0;
   
   const totalCosts = primeCost + overheadCost + otherExpenses;
-  const grossProfit = totalSales - foodCost;
-  const grossMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
-  const operatingProfit = totalSales - totalCosts;
-  const operatingMargin = totalSales > 0 ? (operatingProfit / totalSales) * 100 : 0;
+  const salesMinusFood = totalSales - foodCost;
+  const salesMinusFoodPercent = totalSales > 0 ? (salesMinusFood / totalSales) * 100 : 0;
+  const salesMinusCosts = totalSales - totalCosts;
+  const salesMinusCostsPercent = totalSales > 0 ? (salesMinusCosts / totalSales) * 100 : 0;
 
   // Daily averages
   const avgDailySales = rangeDays > 0 ? totalSales / rangeDays : 0;
   const avgDailyLabor = rangeDays > 0 ? laborCost / rangeDays : 0;
-  const avgDailyProfit = rangeDays > 0 ? operatingProfit / rangeDays : 0;
+  const avgDailyAfterCosts = rangeDays > 0 ? salesMinusCosts / rangeDays : 0;
 
   // Industry benchmarks
   const isPrimeCostHealthy = primeCostPercent <= 65;
   const isFoodCostHealthy = foodCostPercent <= 30;
   const isLaborCostHealthy = laborCostPercent <= 30;
-  const isMarginHealthy = operatingMargin >= 10;
+  const isMarginHealthy = salesMinusCostsPercent >= 10;
 
   const getHealthBadge = (isHealthy: boolean, goodText: string, badText: string) => (
     <Badge variant={isHealthy ? "default" : "destructive"} className="text-xs">
@@ -157,26 +159,23 @@ export function AdvancedReportMetrics({
         </Card>
       </div>
 
-      {/* Profit Margins */}
+      {/* Sales less recorded costs (operational, not the ledger P&L) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="fade-slide-in" style={{ animationDelay: "200ms" }}>
           <CardHeader className="pb-3">
             <CardTitle className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
               <DollarSign className="h-4 w-4" />
-              Gross Profit
+              {t("app.reports.operational.salesMinusFood")}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className={`font-display text-2xl font-semibold tabular-nums ${grossProfit >= 0 ? "text-success" : "text-destructive"}`}>
-              {formatCurrency(grossProfit)}
+            <p className={`font-display text-2xl font-semibold tabular-nums ${salesMinusFood >= 0 ? "text-success" : "text-destructive"}`}>
+              {formatCurrency(salesMinusFood)}
             </p>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-sm text-muted-foreground">Gross Margin:</span>
-              <span className="text-sm font-medium">{grossMargin.toFixed(1)}%</span>
+              <span className="text-sm text-muted-foreground">{t("app.reports.operational.shareOfSales")}</span>
+              <span className="text-sm font-medium">{salesMinusFoodPercent.toFixed(1)}%</span>
             </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              Sales minus food cost
-            </p>
           </CardContent>
         </Card>
 
@@ -184,19 +183,19 @@ export function AdvancedReportMetrics({
           <CardHeader className="pb-3">
             <CardTitle className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
-              Operating Profit
+              {t("app.reports.operational.salesMinusCosts")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-baseline gap-2">
-              <p className={`font-display text-2xl font-semibold tabular-nums ${operatingProfit >= 0 ? "text-success" : "text-destructive"}`}>
-                {formatCurrency(operatingProfit)}
+              <p className={`font-display text-2xl font-semibold tabular-nums ${salesMinusCosts >= 0 ? "text-success" : "text-destructive"}`}>
+                {formatCurrency(salesMinusCosts)}
               </p>
-              {getHealthBadge(isMarginHealthy, "Good Margin", "Low Margin")}
+              {getHealthBadge(isMarginHealthy, t("app.reports.operational.healthy"), t("app.reports.operational.low"))}
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-sm text-muted-foreground">Operating Margin:</span>
-              <span className="text-sm font-medium">{operatingMargin.toFixed(1)}%</span>
+              <span className="text-sm text-muted-foreground">{t("app.reports.operational.shareOfSales")}</span>
+              <span className="text-sm font-medium">{salesMinusCostsPercent.toFixed(1)}%</span>
             </div>
           </CardContent>
         </Card>
@@ -214,9 +213,9 @@ export function AdvancedReportMetrics({
                 <span className="text-sm font-medium">{formatCurrency(avgDailySales)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Avg Profit</span>
-                <span className={`text-sm font-medium ${avgDailyProfit >= 0 ? "text-success" : "text-destructive"}`}>
-                  {formatCurrency(avgDailyProfit)}
+                <span className="text-sm text-muted-foreground">{t("app.reports.operational.avgSalesMinusCosts")}</span>
+                <span className={`text-sm font-medium ${avgDailyAfterCosts >= 0 ? "text-success" : "text-destructive"}`}>
+                  {formatCurrency(avgDailyAfterCosts)}
                 </span>
               </div>
               <div className="flex justify-between">

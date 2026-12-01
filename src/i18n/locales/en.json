@@ -2775,7 +2775,29 @@
         "branches": "Branches",
         "comparison": "Comparison"
       },
-      "advancedTabs": "Advanced tabs"
+      "advancedTabs": "Advanced tabs",
+      "operational": {
+        "label": "Recorded at POS (operational)",
+        "hint": "These figures are not the books; profit comes from the ledger.",
+        "salesMinusExpenses": "Sales minus expenses",
+        "percentOfSales": "{{value}}% of sales",
+        "shareOfSales": "% of sales",
+        "salesMinusFood": "Sales minus food cost",
+        "salesMinusCosts": "Sales minus recorded costs",
+        "avgSalesMinusCosts": "Avg sales minus costs",
+        "salesLessCosts": "Sales less costs",
+        "leftAfterCosts": "Left after costs",
+        "waterfall": "From sales to what is left after costs",
+        "bestDays": "Best 5 days",
+        "revenueLessCogs": "Revenue less COGS (allocated)",
+        "healthy": "Healthy",
+        "low": "Low"
+      },
+      "plCard": {
+        "title": "Profit & Loss",
+        "description": "Profit is reported from the ledger only, so every screen shows the same figure. Open the Profit & Loss report for this period and branch.",
+        "open": "Open Profit & Loss"
+      }
     },
     "menu": {
       "title": "Menu",

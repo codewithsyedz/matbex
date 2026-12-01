@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/db/client";
@@ -39,6 +40,7 @@ const CATEGORY_PAIRS: Array<{
 const REVENUE_CODES = ["4000", "4010", "4020"]; // Dine-in, Takeaway, Delivery
 
 export function CategoryMarginReport({ dateRange }: Props) {
+  const { t } = useTranslation();
   const { tenant } = useAuth();
   const { activeBranchId, pinnedBranchId } = useBranch();
   const branchId = pinnedBranchId ?? activeBranchId ?? null;
@@ -130,9 +132,9 @@ export function CategoryMarginReport({ dateRange }: Props) {
       const categories = cogsRows.map((r) => {
         const share = totalCogs > 0 ? r.cogs / totalCogs : 0;
         const allocatedRevenue = totalRevenue * share;
-        const grossProfit = allocatedRevenue - r.cogs;
-        const marginPct = allocatedRevenue > 0 ? (grossProfit / allocatedRevenue) * 100 : 0;
-        return { ...r, share, allocatedRevenue, grossProfit, marginPct };
+        const revenueLessCogs = allocatedRevenue - r.cogs;
+        const marginPct = allocatedRevenue > 0 ? (revenueLessCogs / allocatedRevenue) * 100 : 0;
+        return { ...r, share, allocatedRevenue, revenueLessCogs, marginPct };
       });
 
       return { categories, totalRevenue, totalCogs };
@@ -147,7 +149,7 @@ export function CategoryMarginReport({ dateRange }: Props) {
           name: c.label,
           revenue: Math.round(c.allocatedRevenue),
           cogs: Math.round(c.cogs),
-          profit: Math.round(c.grossProfit),
+          afterCogs: Math.round(c.revenueLessCogs),
         })),
     [data],
   );
@@ -188,7 +190,7 @@ export function CategoryMarginReport({ dateRange }: Props) {
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Allocated revenue</TableHead>
                   <TableHead className="text-right">COGS</TableHead>
-                  <TableHead className="text-right">Gross profit</TableHead>
+                  <TableHead className="text-right">{t("app.reports.operational.revenueLessCogs")}</TableHead>
                   <TableHead className="text-right">Margin</TableHead>
                   <TableHead className="text-right">Inventory Δ</TableHead>
                 </TableRow>
@@ -211,7 +213,7 @@ export function CategoryMarginReport({ dateRange }: Props) {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{fmt(c.allocatedRevenue)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmt(c.cogs)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmt(c.grossProfit)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmt(c.revenueLessCogs)}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       <span className={`inline-flex items-center gap-1 ${c.marginPct >= 0 ? "text-emerald-700" : "text-destructive"}`}>
                         {c.marginPct >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
@@ -253,7 +255,7 @@ export function CategoryMarginReport({ dateRange }: Props) {
               config={{
                 revenue: { label: "Revenue", color: "hsl(var(--chart-1))" },
                 cogs: { label: "COGS", color: "hsl(var(--chart-5))" },
-                profit: { label: "Gross profit", color: "hsl(var(--chart-2))" },
+                afterCogs: { label: t("app.reports.operational.revenueLessCogs"), color: "hsl(var(--chart-2))" },
               }}
               className="h-[280px] w-full"
             >
@@ -264,7 +266,7 @@ export function CategoryMarginReport({ dateRange }: Props) {
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Bar dataKey="revenue" fill="var(--color-revenue)" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="cogs" fill="var(--color-cogs)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="profit" fill="var(--color-profit)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="afterCogs" fill="var(--color-afterCogs)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ChartContainer>
           </CardContent>
