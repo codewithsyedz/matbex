@@ -34,7 +34,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useMonthlyPL } from "@/hooks/useProfitLoss";
 import { useCurrency } from "@/hooks/useCurrency";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
+import { accountTypeTotals } from "@/lib/naturalBalance";
 import { LockedFeatureScreen } from "@/components/LockedFeatureScreen";
 import { useBranch } from "@/contexts/BranchContext";
 import {
@@ -153,7 +154,7 @@ export default function FinanceDashboard() {
     queryKey: ["finance-dashboard-coa", tenant?.id],
     enabled: !!tenant?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("chart_of_accounts")
         .select("id, account_code, account_name, account_type, balance, is_active")
         .eq("tenant_id", tenant!.id)
@@ -175,7 +176,7 @@ export default function FinanceDashboard() {
       let page = 0;
       const all: Array<{ account_id: string; debit: number | null; credit: number | null }> = [];
       while (true) {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("account_transactions")
           .select("account_id, debit, credit")
           .eq("tenant_id", tenant!.id)
@@ -194,26 +195,10 @@ export default function FinanceDashboard() {
     staleTime: 1000 * 60 * 2,
   });
 
-  const accountTypeTotals = useMemo(() => {
-    const totals: Record<string, number> = {};
-    if (branchKey) {
-      const typeById = new Map<string, string>();
-      (coa ?? []).forEach((a) => typeById.set(a.id, a.account_type));
-      (branchBalances ?? []).forEach((t) => {
-        const type = typeById.get(t.account_id);
-        if (!type) return;
-        const normalDebit = type === "asset" || type === "expense" || type === "cogs";
-        const d = Number(t.debit ?? 0);
-        const c = Number(t.credit ?? 0);
-        totals[type] = (totals[type] ?? 0) + (normalDebit ? d - c : c - d);
-      });
-      return totals;
-    }
-    (coa ?? []).forEach((a) => {
-      totals[a.account_type] = (totals[a.account_type] ?? 0) + Number(a.balance ?? 0);
-    });
-    return totals;
-  }, [coa, branchKey, branchBalances]);
+  const typeTotals = useMemo(
+    () => accountTypeTotals(coa ?? [], branchKey ? branchBalances ?? [] : undefined),
+    [coa, branchKey, branchBalances],
+  );
 
   // Recent journal entries (last 10 non-voided account transactions)
   const { data: recentTx, isLoading: txLoading } = useQuery({
@@ -226,7 +211,7 @@ export default function FinanceDashboard() {
     ],
     enabled: !!tenant?.id && !!rangeFrom && !!rangeTo,
     queryFn: async () => {
-      let q = supabase
+      let q = db
         .from("account_transactions")
         .select("id, transaction_date, debit, credit, description, reference_type, account_id")
         .eq("tenant_id", tenant!.id)
@@ -263,7 +248,7 @@ export default function FinanceDashboard() {
     ],
     enabled: !!restaurant?.id && !!rangeFrom && !!rangeTo,
     queryFn: async () => {
-      let q = supabase
+      let q = db
         .from("expenses")
         .select("id, amount, description, expense_date, status, payment_method, category_id, branch_id")
         .eq("restaurant_id", restaurant!.id)
@@ -450,7 +435,7 @@ export default function FinanceDashboard() {
                         {ACCOUNT_TYPE_LABEL[type]}
                       </span>
                       <span className="text-lg font-semibold tabular-nums">
-                        {fmt(accountTypeTotals[type] ?? 0)}
+                        {fmt(typeTotals[type] ?? 0)}
                       </span>
                     </div>
                   ))}
@@ -466,7 +451,7 @@ export default function FinanceDashboard() {
             </CardHeader>
             <CardContent className="grid gap-2">
               <QuickLink to="/accounting" icon={BookOpen} label="Chart of Accounts & Ledger" />
-              <QuickLink to="/reports" icon={FileText} label="Profit & Loss Reports" />
+              <QuickLink to="/reports/profit-loss" icon={FileText} label={t("app.profitLoss.title")} />
               <QuickLink to="/reports/trial-balance" icon={Scale} label="Trial Balance" />
               <QuickLink to="/reports/balance-sheet" icon={BookOpenCheck} label={t("app.balanceSheet.title")} />
               <QuickLink to="/reports/ap-aging" icon={Layers} label="Accounts Payable Aging" />
