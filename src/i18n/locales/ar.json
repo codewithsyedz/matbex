@@ -3838,7 +3838,19 @@
     "searchBranch": "ابحث عن فرع…",
     "noBranch": "لم يتم العثور على فرع.",
     "branches": "الفروع",
-    "reports": "التقارير"
+    "reports": "التقارير",
+    "business": "النشاط التجاري",
+    "businesses": "الأنشطة التجارية",
+    "searchBusiness": "ابحث عن نشاط...",
+    "noBusiness": "لا يوجد نشاط",
+    "businessFailed": "تعذّر التبديل إلى النشاط",
+    "role": {
+      "owner": "مالك",
+      "manager": "مدير",
+      "accountant": "محاسب",
+      "cashier": "كاشير",
+      "waiter": "نادل"
+    }
   },
   "license": {
     "grace": "مهلة · {{days}} يوم",

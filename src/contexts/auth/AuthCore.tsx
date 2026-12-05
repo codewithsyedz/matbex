@@ -332,7 +332,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setProfile(effectiveProfile);
-      setRoles(rolesData);
+      // Someone in several businesses (an accountant with clients) holds roles in each: only the
+      // active business's roles apply here, or an owner of their own firm would get owner screens
+      // in a client's business. SuperAdmin applies everywhere.
+      const activeTenantId = effectiveProfile?.tenant_id ?? null;
+      setRoles(activeTenantId
+        ? rolesData.filter((r) => r.tenant_id === activeTenantId || String(r.role) === "superadmin")
+        : rolesData);
       setUserDataStatus("loaded");
 
       // Check for impersonation first - but only if user is a SuperAdmin

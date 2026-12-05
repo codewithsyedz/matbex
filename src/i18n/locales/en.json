@@ -3826,7 +3826,19 @@
     "searchBranch": "Search branch…",
     "noBranch": "No branch found.",
     "branches": "Branches",
-    "reports": "Reports"
+    "reports": "Reports",
+    "business": "Business",
+    "businesses": "Businesses",
+    "searchBusiness": "Search businesses...",
+    "noBusiness": "No business found",
+    "businessFailed": "Could not switch business",
+    "role": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "accountant": "Accountant",
+      "cashier": "Cashier",
+      "waiter": "Waiter"
+    }
   },
   "license": {
     "grace": "Grace · {{days}}d",

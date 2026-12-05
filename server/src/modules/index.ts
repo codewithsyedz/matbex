@@ -16,6 +16,7 @@ import { creditRoutes } from "./credit/credit.routes.js";
 import { zatcaRoutes } from "./zatca/zatca.routes.js";
 import { ledgerRoutes } from "./ledger/ledger.routes.js";
 import { bankRoutes } from "./bank/bank.routes.js";
+import { accountRoutes } from "./account/account.routes.js";
 import { closeRoutes } from "./close/close.routes.js";
 
 export async function apiV1Routes(app: FastifyInstance) {
@@ -26,5 +27,6 @@ export async function apiV1Routes(app: FastifyInstance) {
   await app.register(zatcaRoutes);
   await app.register(ledgerRoutes);
   await app.register(bankRoutes);
+  await app.register(accountRoutes);
   await app.register(closeRoutes);
 }
