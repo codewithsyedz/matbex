@@ -4109,7 +4109,16 @@
     "ownerOnly": "Only the owner or a manager can change this.",
     "savedOn": "Weekly overdue statements are on",
     "savedOff": "Overdue statement emails are off",
-    "failed": "Could not save"
+    "failed": "Could not save",
+    "notDelivered": "{{count}} email(s) in the last 30 days did not go out",
+    "notDeliveredHelp": "These customers are not emailed again until next week. Check their address, or send the statement yourself.",
+    "reason": {
+      "failed": "sending failed",
+      "unknown": "outcome unknown (the run stopped while sending)",
+      "not_configured": "email service not set up",
+      "sending": "being sent now",
+      "not_sent": "not sent"
+    }
   },
   "salesPosting": {
     "settings": "Posting settings",

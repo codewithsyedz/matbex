@@ -232,6 +232,15 @@ test("an old pending entry already in the ledger can be acknowledged, not reject
     ok(after.approval_status === "approved" && after.is_posted);
     const [audit] = await tx<{ n: number }[]>`select count(*)::int as n from public.audit_logs where entity_id::text = ${id} and action = 'JOURNAL_ENTRY_ACKNOWLEDGED'`;
     strictEqual(audit.n, 1);
+    // A supplier payment entry (EXPPAY-…, protected against other changes) can be acknowledged too.
+    const pay = await entryAsBefore(true);
+    await tx`select set_config('app.settlement_maintenance', 'on', true)`;
+    await tx`update public.journal_entry_batches set reference_number = 'EXPPAY-TEST' where id = ${pay}`;
+    await tx`select set_config('app.settlement_maintenance', '', true)`;
+    await rejects(tx.savepoint((sp) => sp`update public.journal_entry_batches set description = 'x' where id = ${pay}`), /immutable/);
+    await call((sp) => sp`select public.acknowledge_posted_journal_entry(${pay}::uuid)`);
+    strictEqual((await statusOf(tx, pay)).approval_status, "approved");
+    await rejects(tx.savepoint((sp) => sp`update public.journal_entry_batches set description = 'x' where id = ${pay}`), /immutable/);
     // Nothing in the ledger: rejecting is right, acknowledging is not.
     const empty = await entryAsBefore(false);
     await rejects(call((sp) => sp`select public.acknowledge_posted_journal_entry(${empty}::uuid)`), /Nothing to acknowledge/);

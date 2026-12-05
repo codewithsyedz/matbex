@@ -169,7 +169,7 @@ export interface ReminderSettings {
 }
 
 export async function getReminderSettings(restaurantId: string) {
-  const { data } = await apiRequest<ReminderSettings & { wouldReceive: number; lastRunAt: string | null; sentLast7Days: number }>(
+  const { data } = await apiRequest<ReminderSettings & { wouldReceive: number; lastRunAt: string | null; sentLast7Days: number; notDelivered: { customer: string; to: string; week: string; at: string; reason: "failed" | "unknown" | "not_configured" | "sending" | "not_sent" }[] }>(
     `/credit/reminder-settings?restaurantId=${encodeURIComponent(restaurantId)}`);
   return data;
 }

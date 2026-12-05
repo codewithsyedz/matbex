@@ -19,4 +19,5 @@ Built 1 December 2026. Closed sales days reach the ledger without a click and wi
 ## Left over
 - `generate-income-journal` and `apply_ai_income_account_and_post` have no caller in the app any more. They stay for one release so that open browser tabs keep working, then can be removed.
 - The old unposted days need an owner and accountant decision.
+- **Decision (owner, 6 December 2026): the old unposted days stay as they are.** Only days closed from now on are checked and posted. The note below explains why posting them would also need the adjustments reversed.
 - **Do not post the old days on their own.** Their day-end adjustments (SAR 113,379.10 on staging, made before 13 November 2026) already put cash in the ledger against 6999. Reverse them (`CUTOVER-DEA` in `server/scripts/cutover-ledger-fixes.mjs`) before or together with posting.

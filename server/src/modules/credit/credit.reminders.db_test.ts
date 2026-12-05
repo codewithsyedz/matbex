@@ -106,6 +106,10 @@ test("each outcome is logged on its own: failures and unknown outcomes are not r
     strictEqual((await state("nokey")).detail, "not_configured");
     strictEqual((await state("stuck")).detail, "sending");
 
+    const shown = (await getReminderSettings(fx!.restaurantId, as(fx!.ownerId))).notDelivered;
+    const reason = (k: string) => shown.find((r) => r.to === `${k}@reminder-test.example`)?.reason;
+    strictEqual([reason("ok"), reason("boom"), reason("nokey"), reason("stuck")].join(), ",failed,not_configured,sending");
+
     configured = true;
     await runCreditReminders(send, { restaurantId: fx!.restaurantId });
     strictEqual([times("ok"), times("boom"), times("nokey"), times("stuck")].join(), "1,1,2,0");

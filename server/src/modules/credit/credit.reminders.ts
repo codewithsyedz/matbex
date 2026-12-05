@@ -43,7 +43,18 @@ export async function getReminderSettings(restaurantId: string, claims: Claims) 
     const [last] = await t.tx<{ at: string | null; n: number }[]>`
       select max(created_at)::text as at, count(*) filter (where sent)::int as n from public.credit_reminder_log
        where restaurant_id = ${restaurantId} and created_at > now() - interval '7 days'`;
-    return { ...settings, wouldReceive: eligible, lastRunAt: last?.at ?? null, sentLast7Days: last?.n ?? 0 };
+    // Emails of the last 30 days that did not go out: failed, outcome unknown, or no email service.
+    const notDelivered = await t.tx<{ customer: string; to: string; week: string; at: string; reason: string }[]>`
+      select c.name as customer, l.sent_to as to, l.period_key as week, l.created_at::text as at,
+             case when l.detail = ${SENDING} and l.created_at < now() - interval '1 hour' then 'unknown'
+                  when l.detail like 'error:%' then 'failed'
+                  when l.detail = 'not_configured' then 'not_configured'
+                  when l.detail = ${SENDING} then 'sending'
+                  else 'not_sent' end as reason
+        from public.credit_reminder_log l join public.customers c on c.id = l.customer_id
+       where l.restaurant_id = ${restaurantId} and not l.sent and l.created_at > now() - interval '30 days'
+       order by l.created_at desc limit 50`;
+    return { ...settings, wouldReceive: eligible, lastRunAt: last?.at ?? null, sentLast7Days: last?.n ?? 0, notDelivered };
   });
 }
 
