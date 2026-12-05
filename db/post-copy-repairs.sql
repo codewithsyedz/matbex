@@ -246,3 +246,63 @@ SELECT public.number_journal_entries(NULL);
 -- repairs: 20261205223722_sale_notifications_off_by_default.sql
 UPDATE public.notification_preferences SET notify_sale_recorded = false, updated_at = now() WHERE notify_sale_recorded;
 UPDATE public.in_app_notifications SET is_read = true, read_at = now() WHERE action_type = 'sale_recorded' AND NOT is_read;
+
+-- data fix (not a migration): journal entries left "pending" whose lines were written straight to the ledger
+-- An old rule marked every entry made by someone below manager as pending although its lines already
+-- counted (migration 20261130215111 stops that for new ones). Staging had 5,069 with live lines, done
+-- on 30 Nov 2026 with docs/self-hosting/pending-journals-fix.sql, and 4 whose lines were all voided,
+-- marked posted on the owner's request on 6 Dec 2026. The copy brings production's back, so both are
+-- repeated: marked posted with no approver and an audit record, their approval notifications marked
+-- read, nobody notified, no ledger line touched. Entries whose lines are really waiting
+-- (pending_lines) and entries with no lines at all are left alone. Safe to run twice.
+ALTER TABLE public.journal_entry_batches DISABLE TRIGGER trg_notify_journal_entry_decision;
+DO $$
+DECLARE v_run text := 'cutover-' || to_char(clock_timestamp(), 'YYYYMMDD"T"HH24MISS'); v_n int; v_before numeric[]; v_after numeric[];
+BEGIN
+  -- Supplier payment entries (EXPPAY-…) refuse any update without this; only their status changes.
+  PERFORM set_config('app.settlement_maintenance', 'on', true);
+  DROP TABLE IF EXISTS _pending_fix;
+  CREATE TEMP TABLE _pending_fix ON COMMIT DROP AS
+  SELECT b.id, b.tenant_id, b.is_posted, b.posted_at, b.posted_by,
+         EXISTS (SELECT 1 FROM public.account_transactions t WHERE t.batch_id = b.id AND NOT COALESCE(t.is_voided, false)) AS live
+    FROM public.journal_entry_batches b
+   WHERE b.approval_status = 'pending' AND b.pending_lines IS NULL
+     AND EXISTS (SELECT 1 FROM public.account_transactions t WHERE t.batch_id = b.id);
+  IF EXISTS (SELECT 1 FROM public.account_transactions t JOIN _pending_fix f ON f.id = t.batch_id AND f.live
+              WHERE NOT COALESCE(t.is_voided, false) GROUP BY t.batch_id
+             HAVING abs(sum(COALESCE(t.debit, 0) - COALESCE(t.credit, 0))) > 0.005) THEN
+    RAISE EXCEPTION 'pending journal fix: an entry is out of balance; check it before the cutover';
+  END IF;
+  SELECT ARRAY[count(*), COALESCE(sum(debit), 0), COALESCE(sum(credit), 0)] INTO v_before FROM public.account_transactions;
+  UPDATE public.journal_entry_batches b
+     SET approval_status = 'approved', is_posted = true,
+         posted_at = COALESCE(b.posted_at, b.created_at), posted_by = COALESCE(b.posted_by, b.created_by)
+    FROM _pending_fix f WHERE f.id = b.id;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  INSERT INTO public.audit_logs (tenant_id, user_id, action, entity_type, entity_id, old_data, new_data)
+  SELECT f.tenant_id, NULL, 'JOURNAL_ENTRY_BULK_MARKED_POSTED', 'journal_entry_batches', f.id,
+         jsonb_build_object('approval_status', 'pending', 'is_posted', f.is_posted, 'posted_at', f.posted_at, 'posted_by', f.posted_by),
+         jsonb_build_object('run', v_run, 'approval_status', 'approved', 'is_posted', true,
+           'reason', CASE WHEN f.live THEN 'Already in the ledger; wrongly marked pending by an old rule. Corrected in bulk at cutover, reviewed by no one.'
+                          ELSE 'All lines were already voided, so nothing changes in the ledger. Marked posted at cutover (owner decision of 6 Dec 2026).' END)
+    FROM _pending_fix f;
+  UPDATE public.in_app_notifications n SET is_read = true, read_at = now()
+    FROM _pending_fix f WHERE n.entity_id = f.id AND n.action_type = 'journal_entry_pending' AND NOT n.is_read;
+  SELECT ARRAY[count(*), COALESCE(sum(debit), 0), COALESCE(sum(credit), 0)] INTO v_after FROM public.account_transactions;
+  IF v_after <> v_before THEN RAISE EXCEPTION 'pending journal fix: the ledger changed'; END IF;
+  PERFORM set_config('app.settlement_maintenance', '', true);
+  RAISE NOTICE 'pending journal entries marked posted: % (run %)', v_n, v_run;
+END $$;
+ALTER TABLE public.journal_entry_batches ENABLE TRIGGER trg_notify_journal_entry_decision;
+
+-- data fix (not a migration): sale posting failures of days that have posted since
+-- (docs/self-hosting/sale-posting-failures-close.sql; staging 6 Dec 2026). Failures of days still not
+-- posted stay open: the owner decided to leave those days as they are. Safe to run twice.
+WITH closed AS (
+  UPDATE public.sale_posting_failures f SET resolved_at = now(), resolved_by = NULL
+    FROM public.daily_sales_summary d
+   WHERE d.id::text = f.context->>'daily_sales_id' AND d.restaurant_id = f.restaurant_id
+     AND f.resolved_at IS NULL AND COALESCE(d.ledger_posted, false)
+  RETURNING f.id)
+UPDATE public.in_app_notifications n SET is_read = true, read_at = now()
+  FROM closed c WHERE n.entity_id = c.id AND n.action_type = 'sale_posting_failure' AND NOT n.is_read;
