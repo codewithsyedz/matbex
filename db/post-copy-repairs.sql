@@ -242,3 +242,7 @@ UPDATE public.account_transactions t
 ALTER TABLE public.account_transactions ENABLE TRIGGER USER;
 
 SELECT public.number_journal_entries(NULL);
+
+-- repairs: 20261205223722_sale_notifications_off_by_default.sql
+UPDATE public.notification_preferences SET notify_sale_recorded = false, updated_at = now() WHERE notify_sale_recorded;
+UPDATE public.in_app_notifications SET is_read = true, read_at = now() WHERE action_type = 'sale_recorded' AND NOT is_read;

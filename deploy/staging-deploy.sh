@@ -12,7 +12,11 @@ echo "== deploying $(cat .deployed-commit 2>/dev/null || echo unknown)"
 # migrate is its own image (same Dockerfile): rebuild it too, or it runs the migrations baked in at its first build.
 "${COMPOSE[@]}" build api worker web migrate
 "${COMPOSE[@]}" run --rm migrate
-"${COMPOSE[@]}" up -d --remove-orphans
+# The worker's jobs call the API: stop it while the API restarts and start the new one once the API
+# answers, so scheduled runs do not fail on the proxy's error page during every deploy.
+"${COMPOSE[@]}" stop worker
+mapfile -t SERVICES < <("${COMPOSE[@]}" config --services | grep -vx worker)
+"${COMPOSE[@]}" up -d --remove-orphans "${SERVICES[@]}"
 
 echo "== waiting for the API"
 for _ in $(seq 1 60); do
@@ -21,6 +25,7 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
+"${COMPOSE[@]}" up -d worker
 
 echo "== smoke test"
 docker run --rm --network matbex_default --env-file .env -e API_URL=http://api:8000 -v "$PWD":/src:ro node:22-alpine sh -c \
