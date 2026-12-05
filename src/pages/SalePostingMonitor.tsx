@@ -174,7 +174,7 @@ export default function SalePostingMonitor() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-medium">Sale-to-ledger posting failures</CardTitle>
               <CardDescription>
-                Every failed posting attempt, with the branch, shift and the exact database error.
+                Closed days that could not be posted to the ledger, and why. A failure closes when its day posts.
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">

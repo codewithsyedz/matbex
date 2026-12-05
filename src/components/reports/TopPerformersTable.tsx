@@ -16,14 +16,16 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 
 interface DayPerformance {
   date: string;
   sales: number;
   expenses: number;
-  profit: number;
-  margin: number;
+  /** Sales less recorded costs: operational, not the ledger P&L. */
+  afterCosts: number;
+  afterCostsPercent: number;
 }
 
 interface CategoryPerformance {
@@ -45,11 +47,12 @@ export function TopPerformersTable({
   paymentMethodBreakdown,
 }: TopPerformersTableProps) {
   const { format: formatCurrency } = useCurrency();
+  const { t } = useTranslation();
 
   // Sort and get top/bottom performers
-  const sortedByProfit = [...dailyPerformance].sort((a, b) => b.profit - a.profit);
-  const bestDays = sortedByProfit.slice(0, 5);
-  const worstDays = sortedByProfit.slice(-5).reverse();
+  const sortedByAfterCosts = [...dailyPerformance].sort((a, b) => b.afterCosts - a.afterCosts);
+  const bestDays = sortedByAfterCosts.slice(0, 5);
+  const worstDays = sortedByAfterCosts.slice(-5).reverse();
 
   const sortedBySales = [...dailyPerformance].sort((a, b) => b.sales - a.sales);
   const highestSalesDays = sortedBySales.slice(0, 5);
@@ -70,7 +73,7 @@ export function TopPerformersTable({
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Award className="h-4 w-4 text-success" />
-              Top 5 Profitable Days
+              {t("app.reports.operational.bestDays")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -79,8 +82,8 @@ export function TopPerformersTable({
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Sales</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
-                  <TableHead className="text-right">Margin</TableHead>
+                  <TableHead className="text-right">{t("app.reports.operational.salesLessCosts")}</TableHead>
+                  <TableHead className="text-right">{t("app.reports.operational.shareOfSales")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -94,11 +97,11 @@ export function TopPerformersTable({
                     </TableCell>
                     <TableCell className="text-right">{formatCurrency(day.sales)}</TableCell>
                     <TableCell className="text-right text-success font-medium">
-                      {formatCurrency(day.profit)}
+                      {formatCurrency(day.afterCosts)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Badge variant={day.margin >= 15 ? "default" : "secondary"}>
-                        {day.margin.toFixed(1)}%
+                      <Badge variant={day.afterCostsPercent >= 15 ? "default" : "secondary"}>
+                        {day.afterCostsPercent.toFixed(1)}%
                       </Badge>
                     </TableCell>
                   </TableRow>
@@ -129,8 +132,8 @@ export function TopPerformersTable({
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Sales</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
-                  <TableHead className="text-right">Margin</TableHead>
+                  <TableHead className="text-right">{t("app.reports.operational.salesLessCosts")}</TableHead>
+                  <TableHead className="text-right">{t("app.reports.operational.shareOfSales")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -143,12 +146,12 @@ export function TopPerformersTable({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">{formatCurrency(day.sales)}</TableCell>
-                    <TableCell className={`text-right font-medium ${day.profit >= 0 ? "" : "text-destructive"}`}>
-                      {formatCurrency(day.profit)}
+                    <TableCell className={`text-right font-medium ${day.afterCosts >= 0 ? "" : "text-destructive"}`}>
+                      {formatCurrency(day.afterCosts)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Badge variant={day.margin >= 10 ? "secondary" : "destructive"}>
-                        {day.margin.toFixed(1)}%
+                      <Badge variant={day.afterCostsPercent >= 10 ? "secondary" : "destructive"}>
+                        {day.afterCostsPercent.toFixed(1)}%
                       </Badge>
                     </TableCell>
                   </TableRow>
@@ -274,7 +277,7 @@ export function TopPerformersTable({
                 </div>
                 <p className="text-xl font-semibold">{formatCurrency(day.sales)}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Profit: {formatCurrency(day.profit)}
+                  {t("app.reports.operational.salesLessCosts")}: {formatCurrency(day.afterCosts)}
                 </p>
               </div>
             ))}

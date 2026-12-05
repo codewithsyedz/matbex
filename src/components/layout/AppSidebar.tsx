@@ -1,56 +1,7 @@
 import { useState, useRef, useLayoutEffect, useEffect, memo } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  LayoutDashboard,
-  Clock,
-  Receipt,
-  Package,
-  BarChart3,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Command,
-  Users,
-  UserCog,
-  Wallet,
-  Link2,
-  MessageCircle,
-  CreditCard,
-  LogOut,
-  UtensilsCrossed,
-  ShoppingCart,
-  UsersRound,
-  FileText,
-  Menu,
-  PieChart,
-  ClipboardList,
-  CircleDollarSign,
-  Lock,
-  Globe,
-  ChefHat,
-  Activity,
-  Tags,
-  Scale,
-  Percent,
-  CloudOff,
-  Monitor,
-  ShieldCheck,
-  Smartphone,
-  Rocket,
-  QrCode,
-  ShoppingBag,
-  ArrowRightLeft,
-  BookOpen,
-  ShieldAlert,
-  BookOpenCheck,
-  CalendarClock,
-} from "lucide-react";
-import { Soup, Webhook, CalendarCheck } from "lucide-react";
-import { Building2 } from "lucide-react";
-import { LayoutGrid } from "lucide-react";
-import { History as HistoryIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, Command, UserCog, LogOut, Menu, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -67,168 +18,7 @@ import { FeatureLegend } from "@/components/FeatureLegend";
 import { useFeatureFlag } from "@/hooks/useFeatureFlags";
 import { TestAsRoleDialog } from "@/components/auth/TestAsRoleDialog";
 import { isStarterPlan } from "@/lib/starterPlan";
-
-const getStarterNavGroups = (t: (key: string, options?: { defaultValue?: string }) => string) => [
-  {
-    label: "Operations",
-    items: [
-      { title: t("nav.dashboard"), url: "/dashboard", icon: LayoutDashboard, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: undefined as string | undefined },
-      { title: t("dashboard.recordSale"), url: "/record-sale", icon: ShoppingCart, cashierAllowed: true, accountantAllowed: false, ownerOnly: false, featureKey: undefined as string | undefined },
-      { title: "Daily report", url: "/daily-report", icon: Receipt, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: undefined as string | undefined },
-      { title: t("nav.shifts"), url: "/shifts", icon: Clock, cashierAllowed: true, accountantAllowed: false, ownerOnly: false, featureKey: undefined as string | undefined },
-      { title: t("nav.sales"), url: "/sales", icon: Receipt, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: undefined as string | undefined },
-      { title: t("nav.menu"), url: "/menu", icon: UtensilsCrossed, cashierAllowed: false, accountantAllowed: false, ownerOnly: false, featureKey: undefined as string | undefined },
-      { title: t("nav.settings"), url: "/settings", icon: Settings, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: undefined as string | undefined },
-    ],
-  },
-];
-
-// Navigation structure with translation keys
-const getNavGroups = (t: (key: string, options?: { defaultValue?: string }) => string) => {
-  const groups = [
-  {
-    label: "Operations",
-    items: [
-      { title: t("nav.dashboard"), url: "/dashboard", icon: LayoutDashboard, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("dashboard.recordSale"), url: "/record-sale", icon: ShoppingCart, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-      { title: t("nav.shifts"), url: "/shifts", icon: Clock, cashierAllowed: true, accountantAllowed: false, ownerOnly: false, featureKey: "shifts" },
-      { title: "QR Tables", url: "/pos-tables", icon: QrCode, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: "Table Bookings", url: "/reservations", icon: CalendarCheck, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-      { title: "Floor Plan", url: "/floor-plan", icon: LayoutGrid, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-      { title: "Table Timeline", url: "/table-timeline", icon: Activity, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Floor Audit Log", url: "/floor-audit-log", icon: HistoryIcon, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Online Orders", url: "/online-orders", icon: ShoppingBag, cashierAllowed: true, accountantAllowed: true, ownerOnly: false },
-      { title: "Order Manager", url: "/order-manager", icon: ChefHat, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-      { title: "Waiter", url: "/waiter", icon: Soup, cashierAllowed: true, accountantAllowed: false, ownerOnly: false, flagKey: "waiter_app_enabled" },
-      { title: "Kitchen Display", url: "/kds", icon: ChefHat, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-      { title: "Kitchen Report", url: "/kds-report", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-    ],
-  },
-  {
-    label: t("nav.sales"),
-    items: [
-      { title: t("nav.sales"), url: "/sales", icon: Receipt, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Sales Analytics", url: "/sales/analytics", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("nav.customers"), url: "/customers", icon: UsersRound, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Settlements", url: "/settlements", icon: FileText, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Offline Sync", url: "/offline-sync", icon: CloudOff, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-      { title: "POS Terminals", url: "/pos-terminals", icon: Monitor, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: "Terminal Branches", url: "/terminal-branch-settings", icon: Monitor, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: "Terminal Pricing Report", url: "/terminal-pricing-report", icon: Monitor, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: "Terminal Sync Health", url: "/terminal-sync-health", icon: Activity, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "POS Ack Diagnostics", url: "/reports/pos-ack-diagnostics", icon: Activity, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Sale Posting Monitor", url: "/reports/sale-posting-monitor", icon: Activity, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Daily Reconciliation", url: "/reports/daily-reconciliation", icon: Activity, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Licensed Devices", url: "/devices", icon: Monitor, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-    ],
-  },
-  {
-    label: "Cost Control",
-    items: [
-      { title: t("nav.expenses"), url: "/expenses", icon: Wallet, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Pending VAT Split", url: "/expenses/pending-vat-split", icon: Percent, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("nav.menu"), url: "/menu", icon: UtensilsCrossed, cashierAllowed: false, accountantAllowed: false, ownerOnly: false, featureKey: "menu" },
-      { title: "Recipes", url: "/recipes", icon: ChefHat, cashierAllowed: false, accountantAllowed: false, ownerOnly: false, featureKey: "menu" },
-      { title: t("nav.inventory"), url: "/inventory", icon: Package, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "inventory" },
-      { title: t("nav.cogs"), url: "/cogs", icon: PieChart, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "cogs" },
-      { title: "Inventory Audit", url: "/inventory-audit", icon: Activity, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "inventory" },
-      { title: "Account Mappings", url: "/ingredient-mappings", icon: Tags, cashierAllowed: false, accountantAllowed: true, ownerOnly: true, featureKey: "accounting" },
-      { title: "COGS True-up", url: "/cogs-trueup", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "cogs" },
-    ],
-  },
-  {
-    label: "Finance",
-    items: [
-      { title: "Finance Dashboard", url: "/finance-dashboard", icon: CircleDollarSign, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: t("nav.accounting"), url: "/accounting", icon: CircleDollarSign, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: t("nav.reports"), url: "/reports", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("app.salesItemBreakdown.title"), url: "/reports/sales-item-breakdown", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("app.salesJournal.title"), url: "/reports/sales-journal", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("app.cashCard.title"), url: "/reports/cash-card", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("app.zatcaInvoices.title", { defaultValue: "ZATCA Invoices" }), url: "/accounting/zatca-invoices", icon: BarChart3, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: t("app.zatcaProvider.title", { defaultValue: "ZATCA Provider Application" }), url: "/accounting/zatca-provider", icon: BarChart3, cashierAllowed: false, accountantAllowed: false, ownerOnly: true },
-      { title: "VAT Return", url: "/reports/vat-return", icon: Percent, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "VAT Audit", url: "/reports/vat-audit", icon: Percent, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Price Reconciliation", url: "/reports/price-reconciliation", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Trial Balance", url: "/reports/trial-balance", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: t("app.financialStatements.title"), url: "/reports/financial-statements", icon: LayoutGrid, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: t("app.profitLoss.title"), url: "/reports/profit-loss", icon: PieChart, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Balance Sheet", url: "/reports/balance-sheet", icon: BookOpenCheck, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Cash Flow", url: "/reports/cash-flow", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Ledger Mapping", url: "/reports/ledger-mapping", icon: ArrowRightLeft, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Supplier Ledger", url: "/reports/supplier-ledger", icon: BookOpen, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Supplier AP Reconciliation", url: "/reports/supplier-ap-reconciliation", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Expense Ledger Reconciliation", url: "/reports/expense-ledger-reconciliation", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Invoice Ledger Reconciliation", url: "/reports/invoice-ledger-reconciliation", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Supplier AP Head Audit", url: "/reports/supplier-ap-head-audit", icon: HistoryIcon, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Asset Depreciation", url: "/reports/depreciation", icon: Building2, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Card Sales by Branch", url: "/reports/card-sales-by-branch", icon: CreditCard, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Branch Ledger", url: "/reports/branch-ledger", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Owner Capital", url: "/accounting/owner-capital", icon: Wallet, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Installments (BNPL)", url: "/accounting/installments", icon: CalendarClock, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Fixed Assets", url: "/accounting/fixed-assets", icon: Building2, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Projects", url: "/accounting/projects", icon: Building2, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Installment Reconciliation", url: "/accounting/installment-reconciliation", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "BNPL Reporting", url: "/accounting/bnpl-report", icon: CalendarClock, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Card Settlement Clearing", url: "/accounting/card-settlement-clearing", icon: CreditCard, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "CoA Migration", url: "/accounting/coa-migration", icon: ArrowRightLeft, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Posting Rule Audit", url: "/accounting/posting-rule-audit", icon: ShieldAlert, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Daily Overhead Closing", url: "/accounting/daily-overhead", icon: Lock, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Bank Statement Match", url: "/accounting/capital-statement-match", icon: Link2, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "Overhead Audit", url: "/reports/overhead-audit", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Overhead Reconciliation", url: "/reports/overhead-reconciliation", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "accounting" },
-      { title: "ZATCA Compliance", url: "/zatca-compliance", icon: ShieldCheck, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Channel P&L", url: "/channel-pnl", icon: PieChart, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, flagKey: "channel_pnl_enabled" },
-    ],
-  },
-  {
-    label: "Team",
-    items: [
-      { title: t("nav.staff"), url: "/staff", icon: UserCog, cashierAllowed: false, accountantAllowed: false, ownerOnly: false, featureKey: "payroll" },
-      { title: "Salary Calendar", url: "/staff/salary-calendar", icon: CalendarClock, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "payroll" },
-      { title: "Payroll Journal", url: "/staff/payroll-journal", icon: BookOpenCheck, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "payroll" },
-      { title: "Fines & Deductions History", url: "/staff/fines-history", icon: Scale, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: "payroll" },
-      { title: t("nav.chat"), url: "/chat", icon: MessageCircle, cashierAllowed: true, accountantAllowed: true, ownerOnly: false, featureKey: "chat" },
-      { title: "Team", url: "/team", icon: Users, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: "Riders", url: "/riders", icon: Users, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-    ],
-  },
-  {
-    label: "Compliance",
-    items: [
-      { title: "Balady & Compliance", url: "/compliance", icon: ShieldCheck, cashierAllowed: false, accountantAllowed: true, ownerOnly: false, featureKey: undefined as string | undefined },
-    ],
-  },
-  {
-    label: "Marketing",
-    items: [
-      { title: t("nav.webBuilder"), url: "/web-builder", icon: Globe, cashierAllowed: false, accountantAllowed: false, ownerOnly: false, featureKey: "web_builder" },
-      { title: "Loyalty", url: "/loyalty", icon: PieChart, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: "SEO Diagnostics", url: "/reports/seo-diagnostics", icon: Globe, cashierAllowed: false, accountantAllowed: false, ownerOnly: true },
-      { title: "Kiosk", url: "/kiosk", icon: Webhook, cashierAllowed: true, accountantAllowed: false, ownerOnly: false },
-    ],
-  },
-  {
-    label: "Administration",
-    items: [
-      { title: t("nav.auditLogs"), url: "/audit-logs", icon: ClipboardList, cashierAllowed: false, accountantAllowed: true, ownerOnly: true },
-      { title: t("nav.billing"), url: "/billing", icon: CreditCard, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-      { title: "Aggregators", url: "/aggregators", icon: Webhook, cashierAllowed: false, accountantAllowed: false, ownerOnly: true, flagKey: "aggregators_enabled" },
-      { title: "Migration", url: "/migration", icon: Rocket, cashierAllowed: false, accountantAllowed: false, ownerOnly: false },
-      { title: t("nav.settings"), url: "/settings", icon: Settings, cashierAllowed: false, accountantAllowed: true, ownerOnly: false },
-    ],
-  },
-  ];
-
-  return groups.map((group) => ({
-    ...group,
-    label: t(`productNav.${group.label}`, { defaultValue: group.label }),
-    items: group.items.map((item) => ({
-      ...item,
-      title: t(`productNav.${item.title}`, { defaultValue: item.title }),
-    })),
-  }));
-};
+import { NAV_GROUPS, STARTER_NAV_GROUPS, translateNavGroups, type NavItemDef } from "@/lib/navigation";
 
 interface AppSidebarProps {
   onOpenCommandPalette: () => void;
@@ -260,7 +50,7 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
     channel_pnl_enabled: channelPnlEnabled,
   };
   
-  const navGroups = (!isSuperAdmin && isStarterPlan(plan) ? getStarterNavGroups(t) : getNavGroups(t)) as ReturnType<typeof getNavGroups>;
+  const navGroups = translateNavGroups(!isSuperAdmin && isStarterPlan(plan) ? STARTER_NAV_GROUPS : NAV_GROUPS, t);
   
   // Collapse sidebar by default on Record Sale page
   const [collapsed, setCollapsed] = useState(location.pathname === '/record-sale');
@@ -355,14 +145,18 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
     // Restore the previous expand/collapse layout first — otherwise the nav is
     // shorter after a reload and the saved scroll offset can't be reached.
     try {
-      const saved = sessionStorage.getItem('matbex.sidebarExpandedGroups');
+      const saved = sessionStorage.getItem('matbex.sidebarExpandedGroups.v2');
       if (saved) {
         const parsed = JSON.parse(saved) as Record<string, boolean>;
         if (parsed && typeof parsed === 'object') {
-          return navGroups.reduce(
-            (acc, group) => ({ ...acc, [group.label]: !!parsed[group.label] }),
-            {},
-          );
+          const active = getActiveGroup();
+          return {
+            ...parsed,
+            ...navGroups.reduce(
+              (acc, group) => ({ ...acc, [group.label]: !!parsed[group.label] || group.label === active }),
+              {},
+            ),
+          };
         }
       }
     } catch {
@@ -379,7 +173,7 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
     setExpandedGroups(prev => {
       const next = { ...prev, [label]: !prev[label] };
       try {
-        sessionStorage.setItem('matbex.sidebarExpandedGroups', JSON.stringify(next));
+        sessionStorage.setItem('matbex.sidebarExpandedGroups.v2', JSON.stringify(next));
       } catch {
         /* storage unavailable */
       }
@@ -396,7 +190,7 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
       ...group,
       items: group.items
         .filter(item => !isCashierOnly || item.cashierAllowed)
-        .filter(item => !isAccountantOnly || item.accountantAllowed)
+        .filter(item => !isAccountantOnly || item.accountantAllowed !== false)
         .filter(item => !item.ownerOnly || isOwner)
         .filter(item => kdsEnabled || (item.url !== "/kds" && item.url !== "/kds-report" && item.url !== "/kds-stations")),
     }))
@@ -423,7 +217,7 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
     });
   };
 
-  const renderNavItem = (item: typeof navGroups[0]['items'][0]) => {
+  const renderNavItem = (item: NavItemDef) => {
     const isActive = location.pathname === item.url;
     const isLocked = item.featureKey && !hasFeature(item.featureKey);
 
@@ -515,6 +309,45 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
     }
 
     return linkContent;
+  };
+
+  // A module's pages: the ones without a section first, then each sub-menu (collapsible, open when it
+  // holds the current page or the person opened it).
+  const renderGroupItems = (group: (typeof filteredGroups)[number]) => {
+    const top = group.items.filter((item: any) => !item.section);
+    const sections: { name: string; items: typeof group.items }[] = [];
+    for (const item of group.items as any[]) {
+      if (!item.section) continue;
+      const s = sections.find((x) => x.name === item.section);
+      if (s) s.items.push(item);
+      else sections.push({ name: item.section, items: [item] });
+    }
+    return (
+      <>
+        {top.map(renderNavItem)}
+        {sections.map((s) => {
+          const key = `${group.label}/${s.name}`;
+          const hasActive = s.items.some((i: any) => i.url === location.pathname);
+          const open = expandedGroups[key] ?? hasActive;
+          return (
+            <Collapsible key={key} open={open} onOpenChange={() => setExpandedGroups((prev) => {
+              const next = { ...prev, [key]: !open };
+              try { sessionStorage.setItem('matbex.sidebarExpandedGroups.v2', JSON.stringify(next)); } catch { /* storage unavailable */ }
+              return next;
+            })}>
+              <CollapsibleTrigger className="flex min-h-8 w-full items-center gap-2 rounded-md px-3 py-1 text-[13px] font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors">
+                <ChevronRight className={cn("h-3 w-3 shrink-0 transition-transform duration-200 rtl-flip", open && "rotate-90")} />
+                <span className="flex-1 text-start">{s.name}</span>
+                <span className="text-[11px] text-muted-foreground/60 tabular-nums">{s.items.length}</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="space-y-0.5 ms-3 border-s border-border/60 ps-1">
+                {s.items.map(renderNavItem)}
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
+      </>
+    );
   };
 
   // NOTE: this must stay a plain JSX value, not an inline component.
@@ -634,7 +467,9 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
               groupIndex > 0 && <div className="mx-3 my-2 border-t border-border" />
             )}
             <CollapsibleContent className="space-y-0.5">
-              {group.items.map(renderNavItem)}
+              {collapsed && !isMobile
+                ? group.items.map(renderNavItem)
+                : renderGroupItems(group)}
             </CollapsibleContent>
           </Collapsible>
         ))}

@@ -15,6 +15,7 @@ import {
   Legend,
 } from "recharts";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useTranslation } from "react-i18next";
 
 interface CostBreakdownChartProps {
   netSales: number;
@@ -22,7 +23,8 @@ interface CostBreakdownChartProps {
   laborCost: number;
   overheadCost: number;
   otherExpenses: number;
-  profit: number;
+  /** Sales less the costs shown here: operational, not the ledger P&L. */
+  afterCosts: number;
 }
 
 const chartConfig = {
@@ -31,7 +33,6 @@ const chartConfig = {
   labor: { label: "Labor Cost", color: "hsl(var(--chart-4))" },
   overhead: { label: "Overhead", color: "hsl(var(--chart-3))" },
   other: { label: "Other", color: "hsl(var(--chart-2))" },
-  profit: { label: "Profit", color: "hsl(var(--success))" },
 };
 
 export function CostBreakdownChart({
@@ -40,9 +41,10 @@ export function CostBreakdownChart({
   laborCost,
   overheadCost,
   otherExpenses,
-  profit,
+  afterCosts,
 }: CostBreakdownChartProps) {
   const { format: formatCurrency } = useCurrency();
+  const { t } = useTranslation();
 
   // Waterfall chart data
   const waterfallData = [
@@ -77,22 +79,12 @@ export function CostBreakdownChart({
       cumulative: netSales - foodCost - laborCost - overheadCost - otherExpenses,
     },
     { 
-      name: "Profit", 
-      value: profit, 
-      fill: profit >= 0 ? "hsl(var(--success))" : "hsl(var(--destructive))",
-      cumulative: profit,
+      name: t("app.reports.operational.leftAfterCosts"),
+      value: afterCosts,
+      fill: afterCosts >= 0 ? "hsl(var(--success))" : "hsl(var(--destructive))",
+      cumulative: afterCosts,
     },
   ];
-
-  // Stacked breakdown data
-  const stackedData = [{
-    name: "Breakdown",
-    food: foodCost,
-    labor: laborCost,
-    overhead: overheadCost,
-    other: otherExpenses,
-    profit: Math.max(profit, 0),
-  }];
 
   // Cost distribution percentages
   const totalCosts = foodCost + laborCost + overheadCost + otherExpenses;
@@ -101,7 +93,7 @@ export function CostBreakdownChart({
     { name: "Labor", value: laborCost, percent: netSales > 0 ? (laborCost / netSales) * 100 : 0, color: "hsl(var(--chart-4))" },
     { name: "Overhead", value: overheadCost, percent: netSales > 0 ? (overheadCost / netSales) * 100 : 0, color: "hsl(var(--chart-3))" },
     { name: "Other", value: otherExpenses, percent: netSales > 0 ? (otherExpenses / netSales) * 100 : 0, color: "hsl(var(--chart-2))" },
-    { name: "Profit", value: profit, percent: netSales > 0 ? (profit / netSales) * 100 : 0, color: profit >= 0 ? "hsl(var(--success))" : "hsl(var(--destructive))" },
+    { name: t("app.reports.operational.leftAfterCosts"), value: afterCosts, percent: netSales > 0 ? (afterCosts / netSales) * 100 : 0, color: afterCosts >= 0 ? "hsl(var(--success))" : "hsl(var(--destructive))" },
   ];
 
   return (
@@ -157,7 +149,7 @@ export function CostBreakdownChart({
       {/* Waterfall Chart */}
       <Card className="fade-slide-in" style={{ animationDelay: "50ms" }}>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-medium">Sales to Profit Waterfall</CardTitle>
+          <CardTitle className="text-base font-medium">{t("app.reports.operational.waterfall")}</CardTitle>
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[280px] w-full">

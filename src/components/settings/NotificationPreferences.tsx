@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -53,7 +53,7 @@ const defaultPreferences: NotificationPreference = {
   notify_data_export: true,
   notify_permission_change: true,
   notify_zatca_alerts: true,
-  notify_sale_recorded: true,
+  notify_sale_recorded: false,
   notify_expense_recorded: true,
 };
 
@@ -78,7 +78,7 @@ const NOTIFICATION_OPTIONS = [
   {
     key: "notify_sale_recorded" as const,
     label: "Sale Recorded",
-    description: "When a cashier records a new POS sale (owners & managers only)",
+    description: "Every POS sale, one notification each. Off by default: busy branches send hundreds a day (owners & managers only)",
     icon: Receipt,
   },
   {
@@ -162,7 +162,7 @@ export function NotificationPreferences() {
     if (!profile?.id || !tenant?.id) return;
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("notification_preferences")
         .select("*")
         .eq("user_id", profile.id)
@@ -190,7 +190,7 @@ export function NotificationPreferences() {
           notify_data_export: data.notify_data_export,
           notify_permission_change: data.notify_permission_change,
           notify_zatca_alerts: (data as { notify_zatca_alerts?: boolean }).notify_zatca_alerts ?? true,
-          notify_sale_recorded: (data as { notify_sale_recorded?: boolean }).notify_sale_recorded ?? true,
+          notify_sale_recorded: (data as { notify_sale_recorded?: boolean }).notify_sale_recorded ?? false,
           notify_expense_recorded:
             (data as { notify_expense_recorded?: boolean }).notify_expense_recorded ?? true,
         });
@@ -210,14 +210,14 @@ export function NotificationPreferences() {
       const { id, ...prefsToSave } = preferences;
 
       if (id) {
-        const { error } = await supabase
+        const { error } = await db
           .from("notification_preferences")
           .update(prefsToSave)
           .eq("id", id);
 
         if (error) throw error;
       } else {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("notification_preferences")
           .insert({
             user_id: profile.id,
