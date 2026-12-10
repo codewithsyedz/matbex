@@ -2281,6 +2281,19 @@
       }
     },
     "expenses": {
+      "waitingApproval": {
+        "title": "Waiting for owner or manager approval",
+        "description_text": "An owner or manager approves this expense. It stays in your review list until they approve or reject it.",
+        "date": "Date",
+        "description": "Description",
+        "category": "Category",
+        "branch": "Branch",
+        "amount": "Amount",
+        "vat": "VAT",
+        "paymentStatus": "Payment status",
+        "notFound": "This expense could not be loaded.",
+        "close": "Close"
+      },
       "title": "Expenses",
       "subtitle": "Track and categorize restaurant expenses",
       "amount": "Amount",
