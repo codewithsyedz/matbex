@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RecordExpenseDialog } from "@/components/expenses/RecordExpenseDialog";
+import { ExpenseWaitingApprovalDialog } from "@/components/expenses/ExpenseWaitingApprovalDialog";
 import { QuickAddInventoryItemDialog } from "@/components/expenses/QuickAddInventoryItemDialog";
 import { RouteSeo } from "@/components/seo/RouteSeo";
 import { db } from "@/integrations/db/client";
@@ -47,6 +48,8 @@ export default function AccountantDashboard() {
   }, [query.dataUpdatedAt, restaurant?.id]);
   const [expenseOpen, setExpenseOpen] = useState(false); const [itemOpen, setItemOpen] = useState(false);
   const [reviewFilter, setReviewFilter] = useState("all");
+  // Accountants can't approve, so approval rows open a read-only view instead of the approval queue.
+  const [waitingExpenseId, setWaitingExpenseId] = useState<string | null>(null);
   const data = query.data;
   const totals = summarizeAccountantExpenses(data?.expenses || [], from, to);
   const pending = (data?.expenses || []).filter(e => expenseAttention(e)).sort((a,b) => b.expense_date.localeCompare(a.expense_date));
@@ -140,7 +143,7 @@ export default function AccountantDashboard() {
   });
   const overheadMissing = !!overheadAccrual.data?.missing;
   const payrollUnposted = overheadAccrual.data?.payrollCount ?? 0;
-  const reasons = { mapping: L("Account missing", "حساب مفقود"), posting: L("Awaiting posting", "بانتظار الترحيل"), approval: L("Awaiting approval", "بانتظار الموافقة"), vat: L("VAT review", "مراجعة الضريبة") };
+  const reasons = { mapping: L("Account missing", "حساب مفقود"), posting: L("Awaiting posting", "بانتظار الترحيل"), approval: L("Waiting for owner/manager", "بانتظار موافقة المالك أو المدير"), vat: L("VAT review", "مراجعة الضريبة") };
   const tiles = [
     { label: L("Input VAT · posted", "ضريبة المدخلات · مرحّلة"), value: money(data?.postedInputVat || 0), detail: L("Expense VAT recorded", "ضريبة المصروفات المسجلة") + " · " + money(totals.vat), icon: Percent, path: "/reports/vat-audit" },
     { label: L("Expenses", "المصروفات"), value: money(totals.total), detail: L("Outstanding", "المتبقي") + " · " + money(totals.unpaid), icon: Wallet, path: "/expenses" },
@@ -189,13 +192,14 @@ export default function AccountantDashboard() {
       <Select value={reviewFilter} onValueChange={setReviewFilter}><SelectTrigger className="w-[220px]" aria-label={L("Filter reviews", "تصفية المراجعات")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{L("All reviews", "جميع المراجعات")}</SelectItem>{Object.entries(reasons).map(([key,label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>
       <div className="flex justify-between gap-2 items-center"><h2 className="text-lg font-semibold">{L("Corrections & reviews", "التصحيحات والمراجعات")} <Badge variant="secondary">{pending.length}</Badge></h2><Button asChild variant="ghost" size="sm"><Link to={`/reports/expense-ledger-reconciliation?${scope}`}>{L("Ledger reconciliation", "مطابقة دفتر الأستاذ")}<ArrowUpRight className="h-4 w-4 ms-2" /></Link></Button></div>
       <div className="overflow-x-auto border rounded-md"><Table><TableHeader><TableRow><TableHead>{L("Date", "التاريخ")}</TableHead><TableHead>{L("Expense", "المصروف")}</TableHead><TableHead>{L("Branch", "الفرع")}</TableHead><TableHead>{L("Review", "المراجعة")}</TableHead><TableHead className="text-end">{L("Amount", "المبلغ")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>
-        {query.isLoading ? <TableRow><TableCell colSpan={6}><Skeleton className="h-24 w-full" /></TableCell></TableRow> : filteredPending.slice(0,30).map(e => { const reason = expenseAttention(e); return <TableRow key={e.id}><TableCell className="whitespace-nowrap">{e.expense_date}</TableCell><TableCell className="min-w-[180px] max-w-[360px] break-words">{e.description || "—"}</TableCell><TableCell>{branches.find(b => b.id === e.branch_id)?.name || L("Unassigned", "غير محدد")}</TableCell><TableCell><Badge variant="outline">{reason ? reasons[reason] : "—"}</Badge></TableCell><TableCell className="text-end whitespace-nowrap tabular-nums">{money(Number(e.amount))}</TableCell><TableCell><Button asChild variant="ghost" size="sm"><Link to={`/expenses?expense=${e.id}&branch=${e.branch_id || "all"}`}>{L("Review", "مراجعة")}<ArrowUpRight className="h-4 w-4 ms-1" /></Link></Button></TableCell></TableRow> })}
+        {query.isLoading ? <TableRow><TableCell colSpan={6}><Skeleton className="h-24 w-full" /></TableCell></TableRow> : filteredPending.slice(0,30).map(e => { const reason = expenseAttention(e); return <TableRow key={e.id}><TableCell className="whitespace-nowrap">{e.expense_date}</TableCell><TableCell className="min-w-[180px] max-w-[360px] break-words">{e.description || "—"}</TableCell><TableCell>{branches.find(b => b.id === e.branch_id)?.name || L("Unassigned", "غير محدد")}</TableCell><TableCell><Badge variant="outline">{reason ? reasons[reason] : "—"}</Badge></TableCell><TableCell className="text-end whitespace-nowrap tabular-nums">{money(Number(e.amount))}</TableCell><TableCell>{reason === "approval" ? <Button variant="ghost" size="sm" onClick={() => setWaitingExpenseId(e.id)}>{L("View", "عرض")}</Button> : <Button asChild variant="ghost" size="sm"><Link to={`/expenses?expense=${e.id}&branch=${e.branch_id || "all"}`}>{L("Review", "مراجعة")}<ArrowUpRight className="h-4 w-4 ms-1" /></Link></Button>}</TableCell></TableRow> })}
         {!query.isLoading && !filteredPending.length && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">{L("No pending corrections", "لا توجد تصحيحات معلقة")}</TableCell></TableRow>}
       </TableBody></Table></div>
       {pending.length > 30 && <Button asChild variant="outline"><Link to={`/expenses?branch=${branch || "all"}`}>{L("View all expenses", "عرض جميع المصروفات")}</Link></Button>}
     </section>
     <section className="border-t pt-5 flex flex-wrap gap-2"><Button asChild variant="outline"><Link to={`/expenses/pending-vat-split?${scope}`}>{L("Pending VAT splits", "تقسيم الضريبة المعلق")}</Link></Button><Button asChild variant="outline"><Link to={`/inventory?${scope}`}>{L("Inventory", "المخزون")}</Link></Button><Button asChild variant="outline"><Link to={`/reports/profit-loss?${scope}`}>{L("Profit & Loss", "الأرباح والخسائر")}</Link></Button><Button asChild variant="outline"><Link to={`/accounting?${scope}`}>{L("Chart of accounts", "دليل الحسابات")}</Link></Button></section>
     </>}
+    <ExpenseWaitingApprovalDialog expenseId={waitingExpenseId} onOpenChange={open => { if (!open) setWaitingExpenseId(null); }} />
     <RecordExpenseDialog open={expenseOpen} onOpenChange={open => { setExpenseOpen(open); if (!open) query.refetch(); }} />
     <QuickAddInventoryItemDialog open={itemOpen} onOpenChange={setItemOpen} restaurantId={restaurant?.id} onCreated={() => query.refetch()} />
   </div>;

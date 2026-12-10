@@ -26,7 +26,6 @@ import {
   XCircle, 
   Clock, 
   Receipt, 
-  AlertCircle,
   Eye,
   CheckCheck
 } from "lucide-react";
@@ -88,18 +87,9 @@ export function ExpenseApprovalQueue() {
 
 
 
-  if (!canApprove) {
-    return (
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <AlertCircle className="h-5 w-5" />
-            <span>You don't have permission to approve expenses.</span>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Only owners and managers approve. Others (accountants) see nothing here rather than a
+  // permission message; their dashboard shows these expenses as waiting for approval.
+  if (!canApprove) return null;
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
