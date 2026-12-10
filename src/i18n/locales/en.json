@@ -1432,6 +1432,18 @@
     "lockedDesc": "Communicate with your team in real-time with channels, direct messages, and file sharing."
   },
   "app": {
+    "approvals": {
+      "title": "Approvals",
+      "subtitle": "Expenses and journal entries waiting for an owner or manager to approve them.",
+      "breakdown": "{{journals}} journal entries · {{expenses}} expenses waiting for approval",
+      "waiting_one": "{{count}} approval waiting",
+      "waiting_other": "{{count}} approvals waiting",
+      "review": "Review approvals",
+      "expenses": "Expenses",
+      "journals": "Journal entries",
+      "notApprover": "Owners and managers approve these. Entries you submit appear below until they are approved.",
+      "expensesNotApprover": "Expenses you record are approved by an owner or manager."
+    },
     "accounting": {
       "title": "Accounting",
       "subtitle": "Manage your financial accounts, transactions, and period controls",
@@ -3679,6 +3691,7 @@
     }
   },
   "productNav": {
+    "Approvals": "Approvals",
     "Daily report": "Daily report",
     "Money out": "Money out",
     "Close the month": "Close the month",

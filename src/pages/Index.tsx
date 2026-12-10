@@ -46,6 +46,8 @@ const MilestoneSection = lazy(() =>
   import("@/components/dashboard/MilestoneSection").then((m) => ({ default: m.MilestoneSection })),
 );
 import { useAuth } from "@/contexts/AuthContext";
+// Lazy: the dashboard is in the entry bundle, which has little room left.
+const LazyApprovalsWaitingBanner = lazy(() => import("@/components/approvals/ApprovalsWaitingBanner"));
 import { DemoFunnelCoach } from "@/components/demo/DemoFunnelCoach";
 import { TrialCountdownCard } from "@/components/billing/TrialCountdownCard";
 import { useDashboardFilterStore } from "@/stores/dashboardFilterStore";
@@ -273,6 +275,13 @@ function DashboardInner() {
             <DashboardFilters filters={filters} onFiltersChange={setFilters} />
           </div>
         </header>
+
+        {/* Approvals waiting for an owner or manager (renders nothing for anyone else) */}
+        <DashboardSection name="approvals-waiting" fallback={null}>
+          <Suspense fallback={null}>
+            <LazyApprovalsWaitingBanner />
+          </Suspense>
+        </DashboardSection>
 
         {/* Trial countdown */}
         <section className="fade-slide-in" style={{ animationDelay: "16ms" }}>
