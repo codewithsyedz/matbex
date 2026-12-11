@@ -58,3 +58,20 @@ describe("Chart of Accounts translations", () => {
     expect(coa).not.toMatch(/ACCOUNT_TYPE_LABELS|\.label\}/);
   });
 });
+
+describe("Fixed Assets translations", () => {
+  const fa = readFileSync(resolve(__dirname, "../../pages/FixedAssets.tsx"), "utf8");
+  it("has every key it uses in English and Arabic", () => {
+    const keys = [
+      ...[...fa.matchAll(/t\(\s*"(fixedAssets\.[\w.]+)"/g)].map((m) => m[1]),
+      "fixedAssets.previewDrLoss", "fixedAssets.previewDrWriteOff",
+      ...["cash", "bank", "receivable", "none"].map((m) => `fixedAssets.settlementMethod.${m}`),
+    ];
+    expect(keys.length).toBeGreaterThan(180);
+    for (const k of keys) {
+      expect(has(en, k), `en ${k}`).toBe(true);
+      expect(has(ar, k), `ar ${k}`).toBe(true);
+    }
+  });
+});
+

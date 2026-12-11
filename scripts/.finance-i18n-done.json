@@ -6,6 +6,7 @@
   "src/pages/CashFlow.tsx",
   "src/pages/CustomerAging.tsx",
   "src/pages/FinancialStatements.tsx",
+  "src/pages/FixedAssets.tsx",
   "src/pages/ProfitLoss.tsx",
   "src/pages/SalesItemBreakdown.tsx",
   "src/pages/SalesJournal.tsx",
