@@ -136,7 +136,7 @@ test("locked period: no posting or void there, but a reversal in an open period 
              values (${fx!.tenantId}, ${fx!.restaurantId}, '2020-01-01', '2020-01-31', ${fx!.ownerId}, true)`;
     await rejects(createJournalEntry(entry("2020-01-20"), as(fx!.ownerId)), code("period_locked"));
     await rejects(voidJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "too late" }, as(fx!.ownerId)), code("period_locked"));
-    await rejects(reverseJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "x", date: "2020-01-25" }, as(fx!.ownerId)), code("period_locked"));
+    await rejects(reverseJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "wrong month", date: "2020-01-25" }, as(fx!.ownerId)), code("period_locked"));
     const rev = await reverseJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "fix in current month" }, as(fx!.ownerId));
     strictEqual(rev.date, await today(tx));
   });
@@ -160,7 +160,7 @@ test("roles: a cashier cannot post; an accountant can't void; an accountant's en
     strictEqual(await balance(tx, fx!.a), a0);
 
     const posted = await createJournalEntry(entry(d), as(fx!.ownerId));
-    await rejects(voidJournalEntry(posted.id, { restaurantId: fx!.restaurantId, reason: "no" }, as(accountant)), code("role_forbidden"));
+    await rejects(voidJournalEntry(posted.id, { restaurantId: fx!.restaurantId, reason: "not mine" }, as(accountant)), code("role_forbidden"));
   });
 });
 
@@ -246,5 +246,80 @@ test("an old pending entry already in the ledger can be acknowledged, not reject
     await rejects(call((sp) => sp`select public.acknowledge_posted_journal_entry(${empty}::uuid)`), /Nothing to acknowledge/);
     await call((sp) => sp`select public.reject_journal_entry(${empty}::uuid, 'empty')`);
     strictEqual((await statusOf(tx, empty)).approval_status, "rejected");
+  });
+});
+
+// COD-40: a void or reverse reason of only spaces is refused (the schema's minLength counts spaces).
+test("void and reverse refuse a reason that is only spaces", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const r = await createJournalEntry(entry(await today(tx)), as(fx!.ownerId));
+    const refused = (e: unknown) => e instanceof HttpError && e.status === 400 && e.code === "reason_required";
+    await rejects(voidJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "   " }, as(fx!.ownerId)), refused);
+    await rejects(reverseJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: " \t  " }, as(fx!.ownerId)), refused);
+    await rejects(voidJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "  a " }, as(fx!.ownerId)), refused);
+    // Nothing was voided or reversed: a real reason still works.
+    strictEqual((await voidJournalEntry(r.id, { restaurantId: fx!.restaurantId, reason: "  entered twice " }, as(fx!.ownerId))).status, "voided");
+  });
+});
+
+// COD-40: browsers cannot void a single ledger line (that would leave the other side live).
+test("browsers cannot run void_transaction; the service role can", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  const [p] = await moduleSql<{ authenticated: boolean; anon: boolean; service: boolean }[]>`
+    select has_function_privilege('authenticated', 'public.void_transaction(uuid, text)', 'execute') as authenticated,
+           has_function_privilege('anon', 'public.void_transaction(uuid, text)', 'execute') as anon,
+           has_function_privilege('service_role', 'public.void_transaction(uuid, text)', 'execute') as service`;
+  strictEqual(p.authenticated, false);
+  strictEqual(p.anon, false);
+  strictEqual(p.service, true);
+  await rolledBack(async (tx) => {
+    const r = await createJournalEntry(entry(await today(tx)), as(fx!.ownerId));
+    const [l] = await tx<{ id: string }[]>`select id from public.account_transactions where batch_id = ${r.id} limit 1`;
+    await rejects(
+      tx.savepoint(async (sp) => {
+        await sp`select set_config('request.jwt.claims', ${JSON.stringify(as(fx!.ownerId))}, true)`;
+        await sp`set local role authenticated`;
+        await sp`select public.void_transaction(${l.id}, 'one side only')`;
+      }),
+      /permission denied/,
+    );
+  });
+});
+
+// COD-40: delete_staff_advance_repayment runs as the function owner, so it still voids both legs.
+test("deleting a staff advance repayment still voids both legs", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    await tx`select set_config('request.jwt.claims', '{}', true)`;
+    const [s] = await tx<{ id: string }[]>`
+      insert into public.staff (restaurant_id, name, role) values (${fx!.restaurantId}, 'Ledger test staff', 'cashier') returning id`;
+    const [adv] = await tx<{ id: string }[]>`
+      insert into public.staff_advances (tenant_id, restaurant_id, staff_id, amount, created_by, repaid_amount)
+      values (${fx!.tenantId}, ${fx!.restaurantId}, ${s.id}, 200, ${fx!.ownerId}, 80) returning id`;
+    const day = await today(tx);
+    const [debit] = await tx<{ id: string }[]>`
+      insert into public.account_transactions (tenant_id, account_id, transaction_date, debit, credit, description, reference_type, reference_id, created_by)
+      values (${fx!.tenantId}, ${fx!.a}, ${day}, 80, null, 'Advance repayment', 'staff_advance_repayment', ${adv.id}, ${fx!.ownerId}) returning id`;
+    const [credit] = await tx<{ id: string }[]>`
+      insert into public.account_transactions (tenant_id, account_id, transaction_date, debit, credit, description, reference_type, reference_id, created_by)
+      values (${fx!.tenantId}, ${fx!.b}, ${day}, null, 80, 'Advance repayment', 'staff_advance_repayment', ${adv.id}, ${fx!.ownerId}) returning id`;
+    const [rep] = await tx<{ id: string }[]>`
+      insert into public.staff_advance_repayments (tenant_id, restaurant_id, advance_id, amount, repayment_date, ledger_transaction_id)
+      values (${fx!.tenantId}, ${fx!.restaurantId}, ${adv.id}, 80, ${day}, ${debit.id}) returning id`;
+
+    // As the owner in a browser session (authenticated role), the way the staff screen calls it.
+    await tx.savepoint(async (sp) => {
+      await sp`select set_config('request.jwt.claims', ${JSON.stringify(as(fx!.ownerId))}, true)`;
+      await sp`set local role authenticated`;
+      await sp`select public.delete_staff_advance_repayment(${rep.id})`;
+      await sp`reset role`;
+    });
+    const legs = await tx<{ id: string; is_voided: boolean }[]>`
+      select id, coalesce(is_voided, false) as is_voided from public.account_transactions where id in (${debit.id}, ${credit.id})`;
+    strictEqual(legs.length, 2);
+    ok(legs.every((l) => l.is_voided), JSON.stringify(legs));
+    const [left] = await tx<{ n: number }[]>`select count(*)::int as n from public.staff_advance_repayments where id = ${rep.id}`;
+    strictEqual(left.n, 0);
   });
 });

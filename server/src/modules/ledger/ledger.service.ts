@@ -148,8 +148,15 @@ async function correctable(repo: ReturnType<typeof ledgerRepository>, claims: Cl
   return { batch, lines };
 }
 
+/** The schema's minLength counts spaces, so "   " got through: the reason must have 3 characters once trimmed. */
+function correctionReason(raw: string) {
+  const reason = raw.trim();
+  if (reason.length < 3) throw badRequest("Enter a reason of at least 3 characters", "reason_required");
+  return reason;
+}
+
 export async function voidJournalEntry(id: string, input: VoidInput, claims: Claims): Promise<JournalEntryResult> {
-  const reason = input.reason.trim();
+  const reason = correctionReason(input.reason);
   return inServiceTx(claims, async (t) => {
     const repo = ledgerRepository(t);
     const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, ["owner", "manager"]);
@@ -172,7 +179,7 @@ export async function voidJournalEntry(id: string, input: VoidInput, claims: Cla
 }
 
 export async function reverseJournalEntry(id: string, input: ReverseInput, claims: Claims): Promise<JournalEntryResult> {
-  const reason = input.reason.trim();
+  const reason = correctionReason(input.reason);
   return inServiceTx(claims, async (t) => {
     const repo = ledgerRepository(t);
     const access = await requireRestaurantRole(t.tx, claims.sub, input.restaurantId, ["owner", "manager"]);
