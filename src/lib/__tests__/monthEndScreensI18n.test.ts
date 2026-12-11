@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import en from "@/i18n/locales/en.json";
 import ar from "@/i18n/locales/ar.json";
+import { formatPeriodLabel } from "@/lib/vatReturn";
 
 // VAT Return is translated through vatReturn.* keys (COD-32). Every key it uses must exist in both
 // languages, including the ones built at run time (box names, statuses, steps, checks, guide).
@@ -109,6 +110,10 @@ describe("translated month-end screens", () => {
       expect(value(ar, k), `ar ${k}`).not.toMatch(/\{\{/);
     }
   });
+  it("writes on-screen dates in the interface language, not fixed English month or day names", () => {
+    // date-fns patterns with month/day names (MMM, EEE, PP) print English; Intl.DateTimeFormat follows i18n.language.
+    expect(files).not.toMatch(/format\([^\n]*"[^"]*(MMM|EEE|PP)[^"]*"/);
+  });
   it("has no HTML entities left over from JSX text", () => {
     const nss = ["vatReturn", "coa", "fixedAssets", "installments", "pendingVatSplit", "dayEndMatrix", "branchLedger", "overheadClosing"] as const;
     const all = JSON.stringify(nss.flatMap((n) => [en[n], ar[n]]));
@@ -133,6 +138,16 @@ describe("smaller month-end pages", () => {
       expect(has(en, k), `en ${k}`).toBe(true);
       expect(has(ar, k), `ar ${k}`).toBe(true);
     }
+  });
+});
+
+describe("VAT period label", () => {
+  const start = new Date(2026, 9, 1), end = new Date(2026, 11, 31);
+  it("keeps the English label without a language (CSV/PDF callers)", () => {
+    expect(formatPeriodLabel(start, end)).toBe("01 Oct 2026 – 31 Dec 2026");
+  });
+  it("writes Arabic month names in Arabic", () => {
+    expect(formatPeriodLabel(start, end, "ar")).toMatch(/أكتوبر/);
   });
 });
 

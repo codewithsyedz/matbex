@@ -56,7 +56,7 @@ import {
 import { db } from "@/integrations/db/client";
 
 export default function FixedAssets() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { branches, activeBranchId, pinnedBranchId } = useBranch();
   const scopedBranchId = pinnedBranchId ?? activeBranchId ?? null;
@@ -691,7 +691,7 @@ export default function FixedAssets() {
                 <p className="text-xs text-muted-foreground">{t("fixedAssets.lastMonthAutoPosted")}</p>
                 <p>
                   {settings?.last_auto_posted_month
-                    ? format(new Date(settings.last_auto_posted_month), "MMM yyyy")
+                    ? new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(settings.last_auto_posted_month))
                     : t("fixedAssets.notYetRun")}
                 </p>
               </div>
@@ -757,7 +757,7 @@ export default function FixedAssets() {
                         <TableCell className="text-sm text-muted-foreground">
                           {format(new Date(r.created_at), "yyyy-MM-dd HH:mm")}
                         </TableCell>
-                        <TableCell>{format(new Date(r.period_month), "MMM yyyy")}</TableCell>
+                        <TableCell>{new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(r.period_month))}</TableCell>
                         <TableCell className="capitalize">{r.run_type}</TableCell>
                         <TableCell>
                           <Badge
@@ -812,7 +812,7 @@ export default function FixedAssets() {
                     )}
                     {depreciation.map((d) => (
                       <TableRow key={d.id}>
-                        <TableCell>{format(new Date(d.period_month), "MMM yyyy")}</TableCell>
+                        <TableCell>{new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(d.period_month))}</TableCell>
                         <TableCell>
                           {summaries.find((s) => s.id === d.asset_id)?.name ?? t("fixedAssets.asset")}
                         </TableCell>

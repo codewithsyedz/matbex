@@ -170,7 +170,7 @@ export default function DayEndStatusMatrix() {
                     {days.map((d) => (
                       <tr key={d.toISOString()}>
                         <td className="px-2 whitespace-nowrap font-medium sticky start-0 bg-background">
-                          {format(d, "EEE dd MMM")}
+                          {new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "2-digit", month: "short" }).format(d)}
                         </td>
                         {visibleBranches.map((b: any) => {
                           const c = cellFor(d, b.id);

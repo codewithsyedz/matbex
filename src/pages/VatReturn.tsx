@@ -342,7 +342,7 @@ export default function VatReturn() {
     onError: (e: any) => toast.error(e.message || t("vatReturn.saveFailed")),
   });
 
-  const periodLabel = formatPeriodLabel(start, end);
+  const periodLabel = formatPeriodLabel(start, end, lang);
   const periodCode = mode === "quarter" ? t("vatReturn.quarterCode", { q: quarter, year }) : `${monthName(lang, month)} ${year}`;
   const isLoading = ledgerQ.isLoading;
   const labelOf = (r: BoxRow) => t(`vatReturn.boxes.${r.key}`, { defaultValue: r.description });
@@ -887,7 +887,7 @@ function FinalReview(props: {
 
 function AuditLog({ rows }: { rows: any[] }) {
   const [open, setOpen] = useState(false);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <Card>
       <Collapsible open={open} onOpenChange={setOpen}>
@@ -920,7 +920,7 @@ function AuditLog({ rows }: { rows: any[] }) {
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.id} className="border-b">
-                        <td className="py-2 pe-4 whitespace-nowrap">{format(new Date(r.created_at), "PP p")}</td>
+                        <td className="py-2 pe-4 whitespace-nowrap">{new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.created_at))}</td>
                         <td className="py-2 pe-4 font-mono">{r.field_key}</td>
                         <td className="py-2 pe-4 text-end tabular-nums">{fmt(Number(r.old_value ?? 0))}</td>
                         <td className="py-2 pe-4 text-end tabular-nums">{fmt(Number(r.new_value ?? 0))}</td>

@@ -108,7 +108,12 @@ export function monthBounds(year: number, monthIdx: number) {
   return { start, end };
 }
 
-export function formatPeriodLabel(start: Date, end: Date) {
+/** "01 Oct 2026 – 31 Dec 2026"; with a language, dates are written in that language. */
+export function formatPeriodLabel(start: Date, end: Date, lang?: string) {
+  if (lang) {
+    const f = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "short", year: "numeric" });
+    return `${f.format(start)} – ${f.format(end)}`;
+  }
   return `${format(start, "dd MMM yyyy")} – ${format(end, "dd MMM yyyy")}`;
 }
 

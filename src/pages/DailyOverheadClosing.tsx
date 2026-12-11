@@ -296,7 +296,7 @@ export default function DailyOverheadClosing() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t("overheadClosing.finalized")}</p>
-                  <p>{row?.finalized_at ? format(new Date(row.finalized_at), "dd MMM yyyy HH:mm") : t("overheadClosing.notFinalized")}</p>
+                  <p>{row?.finalized_at ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.finalized_at)) : t("overheadClosing.notFinalized")}</p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t("overheadClosing.accountingEntry")}</p>
@@ -456,12 +456,12 @@ export default function DailyOverheadClosing() {
                 ) : (
                   (period.data ?? []).map(r => (
                     <TableRow key={r.id} className="cursor-pointer" onClick={() => setBusinessDate(r.business_date)}>
-                      <TableCell>{format(new Date(r.business_date), "dd MMM yyyy")}</TableCell>
+                      <TableCell>{new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(r.business_date))}</TableCell>
                       <TableCell className="text-end">{formatCurrency(Number(r.overhead_amount))}</TableCell>
                       <TableCell><StatusBadge status={r.status} /></TableCell>
                       <TableCell className="font-mono text-xs">{r.gl_reference}</TableCell>
                       <TableCell className="text-xs">
-                        {r.posted_at ? format(new Date(r.posted_at), "dd MMM HH:mm") : "—"}
+                        {r.posted_at ? new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(r.posted_at)) : "—"}
                       </TableCell>
                     </TableRow>
                   ))
