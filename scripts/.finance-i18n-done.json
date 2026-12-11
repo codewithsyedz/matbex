@@ -1,5 +1,10 @@
 [
   "src/components/accounting/ChartOfAccountsManager.tsx",
+  "src/components/accounting/ExportCoATemplateButton.tsx",
+  "src/components/accounting/OverheadAccrualCard.tsx",
+  "src/components/accounting/OverheadDayBreakdown.tsx",
+  "src/components/accounting/VatRecoverableReconciliationPanel.tsx",
+  "src/components/accounting/VatRemittancePanel.tsx",
   "src/pages/BalanceSheet.tsx",
   "src/pages/BankReconciliation.tsx",
   "src/pages/BranchLedger.tsx",

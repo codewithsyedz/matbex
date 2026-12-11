@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { endOfMonth, format, subMonths } from "date-fns";
 import { CalendarCheck, Loader2 } from "lucide-react";
@@ -31,6 +32,7 @@ interface UnpostedPayment {
  * payments that never reached the ledger, with a button to post each.
  */
 export function OverheadAccrualCard() {
+  const { t, i18n } = useTranslation();
   const { restaurant } = useAuth();
   const { branches } = useBranch();
   const { format: money } = useCurrency();
@@ -79,8 +81,8 @@ export function OverheadAccrualCard() {
       if (error) throw error;
       return data as unknown as AccrualResult;
     },
-    onSuccess: (r) => { toast.success(`Overheads accrued for ${month}: ${money(Number(r?.posted_total || 0))}`); invalidate(); },
-    onError: (e: any) => toast.error(e?.message || "Could not post the accrual"),
+    onSuccess: (r) => { toast.success(t("overheadAccrual.toast.accrued", { month, amount: money(Number(r?.posted_total || 0)) })); invalidate(); },
+    onError: (e: any) => toast.error(e?.message || t("overheadAccrual.toast.accrualFailed")),
   });
 
   const postPayment = useMutation({
@@ -90,11 +92,11 @@ export function OverheadAccrualCard() {
       });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Payment posted: Accrued Liabilities cleared"); invalidate(); },
-    onError: (e: any) => toast.error(e?.message || "Could not post the payment"),
+    onSuccess: () => { toast.success(t("overheadAccrual.toast.paymentPosted")); invalidate(); },
+    onError: (e: any) => toast.error(e?.message || t("overheadAccrual.toast.paymentFailed")),
   });
 
-  const branchName = (id: string | null) => (id ? branches.find((b) => b.id === id)?.name ?? "Branch" : "All branches");
+  const branchName = (id: string | null) => (id ? branches.find((b) => b.id === id)?.name ?? t("overheadAccrual.branch") : t("overheadAccrual.allBranches"));
   const rows = preview.data?.branches ?? [];
   const toPost = rows.filter((b) => !b.already_posted && b.total > 0);
   const toPostTotal = toPost.reduce((s, b) => s + Number(b.total || 0), 0);
@@ -103,32 +105,28 @@ export function OverheadAccrualCard() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-medium flex items-center gap-2">
-          <CalendarCheck className="h-4 w-4 text-primary" /> Month-end overhead accrual
-        </CardTitle>
+          <CalendarCheck className="h-4 w-4 text-primary" /> {t("overheadAccrual.monthEndOverheadAccrual")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Books the month's rent, utilities and other monthly overheads (Settings → Overheads) as an expense of
-          that month, owed until paid (Accrued Liabilities). Marking an item paid then clears what is owed.
-          Daily overhead closings already posted in the month are reversed so nothing is counted twice.
-        </p>
+          {t("overheadAccrual.booksTheMonthSRent")}</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-3 items-end">
           <div className="space-y-1">
-            <Label htmlFor="overhead-accrual-month">Month</Label>
+            <Label htmlFor="overhead-accrual-month">{t("overheadAccrual.month")}</Label>
             <Input id="overhead-accrual-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-[170px]" />
           </div>
           <Button disabled={toPost.length === 0 || post.isPending || preview.isLoading} onClick={() => post.mutate()}>
-            {post.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-            {toPost.length === 0 ? "Nothing to post" : `Post ${money(toPostTotal)}`}
+            {post.isPending && <Loader2 className="h-4 w-4 me-1 animate-spin" />}
+            {toPost.length === 0 ? t("overheadAccrual.nothingToPost") : t("overheadAccrual.postAmount", { amount: money(toPostTotal) })}
           </Button>
         </div>
-        {preview.isError && <p className="text-sm text-destructive">{(preview.error as Error)?.message || "Could not load the overheads"}</p>}
-        {preview.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">No active overhead items for this month.</p>}
+        {preview.isError && <p className="text-sm text-destructive">{(preview.error as Error)?.message || t("overheadAccrual.couldNotLoadTheOverheads")}</p>}
+        {preview.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">{t("overheadAccrual.noActiveOverheadItemsFor")}</p>}
         {rows.map((b) => (
           <div key={b.reference} className="rounded-md border p-3 text-sm space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium">{branchName(b.branch_id)} <span className="text-muted-foreground font-normal">· {b.reference}</span></p>
-              {b.already_posted ? <Badge variant="secondary">Posted for this month</Badge> : <span className="font-medium tabular-nums">{money(Number(b.total))}</span>}
+              {b.already_posted ? <Badge variant="secondary">{t("overheadAccrual.postedForThisMonth")}</Badge> : <span className="font-medium tabular-nums">{money(Number(b.total))}</span>}
             </div>
             <ul className="space-y-1">
               {b.lines.map((l, i) => (
@@ -139,20 +137,20 @@ export function OverheadAccrualCard() {
               ))}
             </ul>
             {Number(b.daily_overhead_reversed) > 0 && !b.already_posted && (
-              <p className="text-xs text-muted-foreground">Reverses {money(Number(b.daily_overhead_reversed))} of daily overhead closings posted this month.</p>
+              <p className="text-xs text-muted-foreground">{t("overheadAccrual.reverses", { amount: money(Number(b.daily_overhead_reversed)) })}</p>
             )}
           </div>
         ))}
         {(payments.data?.length ?? 0) > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium">Overhead payments not in the ledger</p>
+            <p className="text-sm font-medium">{t("overheadAccrual.overheadPaymentsNotInThe")}</p>
             {payments.data!.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
-                <span>{p.overhead_allocation?.name ?? "Overhead"} · {format(new Date(p.payment_month), "MMM yyyy")} · paid {p.payment_date} ({p.payment_method || "cash"})</span>
+                <span>{t("overheadAccrual.paymentLine", { name: p.overhead_allocation?.name ?? t("overheadAccrual.overhead"), month: new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(p.payment_month)), date: p.payment_date, method: p.payment_method || t("overheadAccrual.cash") })}</span>
                 <span className="flex items-center gap-2">
                   <span className="tabular-nums">{money(Number(p.amount_paid))}</span>
                   <Button size="sm" variant="outline" disabled={postPayment.isPending} onClick={() => postPayment.mutate(p)}>
-                    {postPayment.isPending && postPayment.variables?.id === p.id && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}Post
+                    {postPayment.isPending && postPayment.variables?.id === p.id && <Loader2 className="h-4 w-4 me-1 animate-spin" />}{t("overheadAccrual.post")}
                   </Button>
                 </span>
               </div>
@@ -160,9 +158,7 @@ export function OverheadAccrualCard() {
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          Posting needs the right to post journal entries (owners and managers; accountants when allowed on the Team page).
-          Each branch is accrued once per month; a locked month cannot be posted.
-        </p>
+          {t("overheadAccrual.postingNeedsTheRightTo")}</p>
       </CardContent>
     </Card>
   );

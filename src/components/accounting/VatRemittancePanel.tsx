@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ export function VatRemittancePanel({
   periodEnd,
   vatReturnId,
 }: VatRemittancePanelProps) {
+  const { t, i18n } = useTranslation();
   const { tenant, profile } = useAuth() as any;
   const { branches, activeBranchId, pinnedBranchId } = useBranch();
   const { format: fmtMoney } = useCurrency();
@@ -140,8 +142,8 @@ export function VatRemittancePanel({
       return data;
     },
     onSuccess: () => {
-      toast.success("VAT remittance posted", {
-        description: "2200 VAT Payable has been debited and the paying account credited.",
+      toast.success(t("vatRemit.toast.posted"), {
+        description: t("vatRemit.toast.postedDetail"),
       });
       setOpen(false);
       setAmount("");
@@ -151,7 +153,7 @@ export function VatRemittancePanel({
     },
     onError: (e: any) => {
       const msg = String(e?.message ?? e);
-      toast.error("Could not post the VAT remittance", {
+      toast.error(t("vatRemit.toast.postFailed"), {
         description: msg.replace(/^.*?(VAT_[A-Z_]+ERROR:\s*)?/, ""),
       });
     },
@@ -166,7 +168,7 @@ export function VatRemittancePanel({
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("VAT remittance voided — the ledger entry has been reversed");
+      toast.success(t("vatRemit.toast.voided"));
       invalidate();
     },
     onError: (e: any) => toast.error(String(e?.message ?? e)),
@@ -182,7 +184,7 @@ export function VatRemittancePanel({
   };
 
   const branchName = (id: string | null) =>
-    id ? branches.find((b) => b.id === id)?.name ?? "Branch" : "All branches";
+    id ? branches.find((b) => b.id === id)?.name ?? t("vatRemit.branch") : t("vatRemit.allBranches");
 
   return (
     <Card>
@@ -191,29 +193,25 @@ export function VatRemittancePanel({
           <div>
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Landmark className="h-4 w-4 text-muted-foreground" />
-              VAT remittance to the tax authority
-            </CardTitle>
+              {t("vatRemit.vatRemittanceToTheTax")}</CardTitle>
             <CardDescription>
-              Records the payment as DR 2200 VAT Payable / CR your cash or bank account, so the
-              liability clears on the trial balance.
-            </CardDescription>
+              {t("vatRemit.recordsThePaymentAsDr")}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <Select value={branchId} onValueChange={setBranchId}>
               <SelectTrigger className="w-[190px]">
-                <SelectValue placeholder="Branch" />
+                <SelectValue placeholder={t("vatRemit.branch")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All branches</SelectItem>
+                <SelectItem value="all">{t("vatRemit.allBranches")}</SelectItem>
                 {branches.map((b) => (
                   <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <Button size="sm" onClick={() => setOpen(true)} disabled={!vatAccount}>
-              <Banknote className="h-4 w-4 mr-1.5" />
-              Record payment
-            </Button>
+              <Banknote className="h-4 w-4 me-1.5" />
+              {t("vatRemit.recordPayment")}</Button>
           </div>
         </div>
       </CardHeader>
@@ -222,15 +220,13 @@ export function VatRemittancePanel({
         {!vatAccount && (
           <Alert variant="destructive">
             <AlertDescription>
-              Account 2200 VAT Payable is missing from the Chart of Accounts. Add it before
-              recording a remittance.
-            </AlertDescription>
+              {t("vatRemit.account2200VatPayableIs")}</AlertDescription>
           </Alert>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-lg border p-3">
-            <p className="text-xs text-muted-foreground">Outstanding VAT payable (2200)</p>
+            <p className="text-xs text-muted-foreground">{t("vatRemit.outstandingVatPayable2200")}</p>
             {balanceQ.isLoading ? (
               <Skeleton className="h-6 w-28 mt-1" />
             ) : (
@@ -239,7 +235,7 @@ export function VatRemittancePanel({
             <p className="text-[11px] text-muted-foreground mt-1">{branchName(branchId === "all" ? null : branchId)}</p>
           </div>
           <div className="rounded-lg border p-3">
-            <p className="text-xs text-muted-foreground">Remitted (last 50 payments)</p>
+            <p className="text-xs text-muted-foreground">{t("vatRemit.remittedLast50Payments")}</p>
             <p className="font-display text-xl font-semibold tabular-nums mt-0.5">
               {fmtMoney(
                 (remittancesQ.data ?? [])
@@ -253,18 +249,18 @@ export function VatRemittancePanel({
         {remittancesQ.isLoading ? (
           <Skeleton className="h-24 w-full" />
         ) : (remittancesQ.data ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">No VAT payments recorded yet.</p>
+          <p className="text-sm text-muted-foreground">{t("vatRemit.noVatPaymentsRecordedYet")}</p>
         ) : (
           <div className="rounded-lg border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Branch</TableHead>
-                  <TableHead>Paid from</TableHead>
-                  <TableHead>Reference</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t("vatRemit.date")}</TableHead>
+                  <TableHead>{t("vatRemit.branch")}</TableHead>
+                  <TableHead>{t("vatRemit.paidFrom")}</TableHead>
+                  <TableHead>{t("vatRemit.reference")}</TableHead>
+                  <TableHead className="text-end">{t("vatRemit.amount")}</TableHead>
+                  <TableHead className="text-end">{t("vatRemit.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -274,10 +270,10 @@ export function VatRemittancePanel({
                     <TableCell>{branchName(r.branch_id)}</TableCell>
                     <TableCell className="text-xs">{accountName(r.payment_account_id)}</TableCell>
                     <TableCell className="text-xs">{r.reference ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmtMoney(Number(r.amount))}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end tabular-nums">{fmtMoney(Number(r.amount))}</TableCell>
+                    <TableCell className="text-end">
                       {r.is_voided ? (
-                        <Badge variant="outline">Voided</Badge>
+                        <Badge variant="outline">{t("vatRemit.voided")}</Badge>
                       ) : (
                         <Button
                           variant="ghost"
@@ -285,9 +281,8 @@ export function VatRemittancePanel({
                           onClick={() => voidMutation.mutate(r.id)}
                           disabled={voidMutation.isPending}
                         >
-                          <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                          Void
-                        </Button>
+                          <RotateCcw className="h-3.5 w-3.5 me-1" />
+                          {t("vatRemit.void")}</Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -301,9 +296,9 @@ export function VatRemittancePanel({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Record VAT payment</DialogTitle>
+            <DialogTitle>{t("vatRemit.recordVatPayment")}</DialogTitle>
             <DialogDescription>
-              Outstanding VAT payable: {fmtMoney(outstanding)}
+              {t("vatRemit.outstanding", { amount: fmtMoney(outstanding) })}
               {branchId !== "all" ? ` · ${branchName(branchId)}` : ""}
             </DialogDescription>
           </DialogHeader>
@@ -311,11 +306,11 @@ export function VatRemittancePanel({
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Payment date</Label>
+                <Label>{t("vatRemit.paymentDate")}</Label>
                 <Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Amount</Label>
+                <Label>{t("vatRemit.amount")}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -328,38 +323,38 @@ export function VatRemittancePanel({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Paid from (cash / bank)</Label>
+              <Label>{t("vatRemit.paidFromCashBank")}</Label>
               <AccountSelect
                 value={paymentAccountId}
                 onValueChange={setPaymentAccountId}
                 accounts={cashAndBankAccounts}
-                placeholder="Select the paying account"
+                placeholder={t("vatRemit.selectThePayingAccount")}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label>SADAD / reference number</Label>
-              <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Optional" />
+              <Label>{t("vatRemit.sadadReferenceNumber")}</Label>
+              <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("vatRemit.optional")} />
             </div>
 
             <div className="space-y-1.5">
-              <Label>Notes</Label>
+              <Label>{t("vatRemit.notes")}</Label>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
             </div>
 
             {Number(amount) > outstanding + 0.01 && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  This payment is larger than the outstanding VAT payable balance of {fmtMoney(outstanding)}.
+                  {t("vatRemit.overpay", { amount: fmtMoney(outstanding) })}
                 </AlertDescription>
               </Alert>
             )}
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>{t("vatRemit.cancel")}</Button>
             <Button onClick={() => postMutation.mutate()} disabled={!canSubmit}>
-              {postMutation.isPending ? "Posting…" : "Record & post to ledger"}
+              {postMutation.isPending ? t("vatRemit.posting") : t("vatRemit.recordPostToLedger")}
             </Button>
           </DialogFooter>
         </DialogContent>

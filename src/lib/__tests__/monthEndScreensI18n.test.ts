@@ -5,6 +5,14 @@ import en from "@/i18n/locales/en.json";
 import ar from "@/i18n/locales/ar.json";
 import { formatPeriodLabel } from "@/lib/vatReturn";
 
+// Components shown inside the translated month-end pages.
+const EMBEDDED = [
+  "components/expenses/PendingVatSplitPanel.tsx", "components/expenses/VatSplitAuditTrail.tsx",
+  "components/accounting/OverheadAccrualCard.tsx", "components/accounting/OverheadDayBreakdown.tsx",
+  "components/accounting/VatRecoverableReconciliationPanel.tsx", "components/accounting/VatRemittancePanel.tsx",
+  "components/accounting/ExportCoATemplateButton.tsx",
+];
+
 // VAT Return is translated through vatReturn.* keys (COD-32). Every key it uses must exist in both
 // languages, including the ones built at run time (box names, statuses, steps, checks, guide).
 const source = readFileSync(resolve(__dirname, "../../pages/VatReturn.tsx"), "utf8");
@@ -95,7 +103,8 @@ describe("Installments translations", () => {
 
 describe("translated month-end screens", () => {
   const files = ["pages/VatReturn.tsx", "components/accounting/ChartOfAccountsManager.tsx", "pages/FixedAssets.tsx", "pages/Installments.tsx",
-    "pages/PendingVatSplit.tsx", "pages/DayEndStatusMatrix.tsx", "pages/BranchLedger.tsx", "pages/DailyOverheadClosing.tsx"]
+    "pages/PendingVatSplit.tsx", "pages/DayEndStatusMatrix.tsx", "pages/BranchLedger.tsx", "pages/DailyOverheadClosing.tsx",
+    ...EMBEDDED]
     .map((f) => readFileSync(resolve(__dirname, "../..", f), "utf8")).join("\n");
   const value = (dict: unknown, key: string) => {
     const node = key.split(".").reduce<unknown>((n, p) => (n as Record<string, unknown> | undefined)?.[p], dict);
@@ -104,7 +113,7 @@ describe("translated month-end screens", () => {
     return typeof leaf === "string" ? leaf : "";
   };
   it("never uses a key with a {{placeholder}} without giving it values", () => {
-    const bare = [...files.matchAll(/t\(\s*"((?:vatReturn|coa|fixedAssets|installments|pendingVatSplit|dayEndMatrix|branchLedger|overheadClosing)\.[\w.]+)"\s*\)/g)].map((m) => m[1]);
+    const bare = [...files.matchAll(/t\(\s*"((?:vatReturn|coa|fixedAssets|installments|pendingVatSplit|dayEndMatrix|branchLedger|overheadClosing|vatSplitPanel|vatSplitAudit|overheadAccrual|overheadBreakdown|vatRecon|vatRemit|coaTemplate)\.[\w.]+)"\s*\)/g)].map((m) => m[1]);
     for (const k of bare) {
       expect(value(en, k), `en ${k}`).not.toMatch(/\{\{/);
       expect(value(ar, k), `ar ${k}`).not.toMatch(/\{\{/);
@@ -115,7 +124,8 @@ describe("translated month-end screens", () => {
     expect(files).not.toMatch(/format\([^\n]*"[^"]*(MMM|EEE|PP)[^"]*"/);
   });
   it("has no HTML entities left over from JSX text", () => {
-    const nss = ["vatReturn", "coa", "fixedAssets", "installments", "pendingVatSplit", "dayEndMatrix", "branchLedger", "overheadClosing"] as const;
+    const nss = ["vatReturn", "coa", "fixedAssets", "installments", "pendingVatSplit", "dayEndMatrix", "branchLedger", "overheadClosing",
+      "vatSplitPanel", "vatSplitAudit", "overheadAccrual", "overheadBreakdown", "vatRecon", "vatRemit", "coaTemplate"] as const;
     const all = JSON.stringify(nss.flatMap((n) => [en[n], ar[n]]));
     expect(all).not.toMatch(/&(amp|apos|quot);/);
   });
@@ -148,6 +158,21 @@ describe("VAT period label", () => {
   });
   it("writes Arabic month names in Arabic", () => {
     expect(formatPeriodLabel(start, end, "ar")).toMatch(/أكتوبر/);
+  });
+});
+
+describe("components inside the month-end pages", () => {
+  it("have every key they use in English and Arabic", () => {
+    const src = EMBEDDED.map((f) => readFileSync(resolve(__dirname, "../..", f), "utf8")).join("\n");
+    const keys = [
+      ...[...src.matchAll(/t\(\s*"((?:vatSplitPanel|vatSplitAudit|overheadAccrual|overheadBreakdown|vatRecon|vatRemit|coaTemplate)\.[\w.]+)"/g)].map((m) => m[1]),
+      ...["expense", "purchase", "installment", "manual", "adjustment", "automatic", "sale"].map((s) => `vatRecon.journalType.${s}`),
+    ];
+    expect(keys.length).toBeGreaterThan(150);
+    for (const k of keys) {
+      expect(has(en, k), `en ${k}`).toBe(true);
+      expect(has(ar, k), `ar ${k}`).toBe(true);
+    }
   });
 });
 
