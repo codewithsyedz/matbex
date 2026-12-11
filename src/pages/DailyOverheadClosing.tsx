@@ -440,7 +440,7 @@ export default function DailyOverheadClosing() {
                 <TableRow>
                   <TableHead>{t("overheadClosing.businessDate2")}</TableHead>
                   <TableHead className="text-end">{t("overheadClosing.overhead")}</TableHead>
-                  <TableHead>{t("overheadClosing.status")}</TableHead>
+                  <TableHead>{t("overheadClosing.statusLabel")}</TableHead>
                   <TableHead>{t("overheadClosing.glReference")}</TableHead>
                   <TableHead>{t("overheadClosing.postedAt")}</TableHead>
                 </TableRow>

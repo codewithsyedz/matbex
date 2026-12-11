@@ -20,7 +20,8 @@ const has = (dict: unknown, key: string) => {
   const parts = key.split(".");
   const leaf = parts.pop()!;
   const node = parts.reduce<Record<string, unknown> | undefined>((n, p) => n?.[p] as Record<string, unknown> | undefined, dict as Record<string, unknown>);
-  return !!node && (leaf in node || `${leaf}_other` in node);
+  // The key must end at text: a key that lands on a group of keys shows i18next's "returned an object" message.
+  return !!node && (typeof node[leaf] === "string" || typeof node[`${leaf}_other`] === "string");
 };
 const literalKeys = [...source.matchAll(/t\("(vatReturn\.[\w.]+)"/g)].map((m) => m[1]);
 const builtKeys = [

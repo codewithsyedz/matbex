@@ -5111,7 +5111,8 @@
       "lock": "قفل المصاريف الثابتة",
       "post": "الترحيل إلى الدفتر",
       "posted": "مرحّل"
-    }
+    },
+    "statusLabel": "الحالة"
   },
   "vatSplitPanel": {
     "noPendingVatSplitsToday": "لا توجد تقسيمات ضريبة معلقة اليوم",

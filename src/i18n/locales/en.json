@@ -5119,7 +5119,8 @@
       "lock": "Lock Overhead",
       "post": "Post to GL",
       "posted": "Posted"
-    }
+    },
+    "statusLabel": "Status"
   },
   "vatSplitPanel": {
     "noPendingVatSplitsToday": "No pending VAT splits today",
