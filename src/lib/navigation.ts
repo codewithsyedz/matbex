@@ -4,6 +4,7 @@
  * (checked by src/lib/__tests__/navigation.test.ts).
  */
 import {
+  Inbox,
   Activity,
   ArrowRightLeft,
   BarChart3,
@@ -71,6 +72,8 @@ export interface NavItemDef {
   flagKey?: string;
   /** Sub-menu inside the module (collapsible); items without one sit at the top of the module. */
   section?: string;
+  /** Shows a live count next to the item. */
+  badge?: "approvals";
 }
 
 export interface NavGroupDef {
@@ -118,6 +121,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
     label: "Home",
     items: [
       { title: "Dashboard", titleKey: "nav.dashboard", url: "/dashboard", icon: LayoutDashboard },
+      { title: "Approvals", url: "/accounting/approvals", icon: Inbox, accountantAllowed: false, badge: "approvals" },
       { title: "Finance Dashboard", url: "/finance-dashboard", icon: CircleDollarSign, featureKey: "accounting" },
     ],
   },
@@ -282,5 +286,4 @@ export const NAV_GROUPS: NavGroupDef[] = [
 /** Finance routes that are deliberately not in the sidebar, with the reason. */
 export const HIDDEN_FINANCE_ROUTES: Record<string, string> = {
   "/accounting/close": "Redirects to Period Close until the Close page lands (COD-17)",
-  "/accounting/approvals": "Redirects to Accounting until the Approvals inbox lands (COD-26)",
 };

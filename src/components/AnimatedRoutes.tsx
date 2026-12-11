@@ -197,6 +197,7 @@ const Settlements = lazy(() => import("@/pages/Settlements"));
 const Chat = lazy(() => import("@/pages/Chat"));
 const AuditLogs = lazy(() => import("@/pages/AuditLogs"));
 const Accounting = lazy(() => import("@/pages/Accounting"));
+const Approvals = lazy(() => import("@/pages/Approvals"));
 const FinanceDashboard = lazy(() => import("@/pages/FinanceDashboard"));
 const TrialBalance = lazy(() => import("@/pages/TrialBalance"));
 const ProfitLoss = lazy(() => import("@/pages/ProfitLoss"));
@@ -350,10 +351,8 @@ const TenantRoute = ({
   );
 };
 
-// Until the Close page (COD-17) and Approvals inbox (COD-26) land, their routes open the closest
-// existing screen.
+// Until the Close page (COD-17) lands, its route opens the closest existing screen.
 const CloseRedirect = () => <Navigate to="/accounting?tab=period-close" replace />;
-const ApprovalsRedirect = () => <Navigate to="/accounting" replace />;
 
 export function AnimatedRoutes() {
   const location = useLocation();
@@ -1076,7 +1075,7 @@ export function AnimatedRoutes() {
           <TenantRoute Component={CloseRedirect} />
         } />
         <Route path="/accounting/approvals" element={
-          <TenantRoute Component={ApprovalsRedirect} />
+          <TenantRoute Component={Approvals} />
         } />
         <Route path="/accounting" element={
           <TenantRoute Component={Accounting} />

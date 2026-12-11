@@ -18,6 +18,7 @@ import { ledgerRoutes } from "./ledger/ledger.routes.js";
 import { bankRoutes } from "./bank/bank.routes.js";
 import { accountRoutes } from "./account/account.routes.js";
 import { closeRoutes } from "./close/close.routes.js";
+import { approvalsRoutes } from "./approvals/approvals.routes.js";
 
 export async function apiV1Routes(app: FastifyInstance) {
   await app.register(posSalesRoutes);
@@ -29,4 +30,5 @@ export async function apiV1Routes(app: FastifyInstance) {
   await app.register(bankRoutes);
   await app.register(accountRoutes);
   await app.register(closeRoutes);
+  await app.register(approvalsRoutes);
 }

@@ -19,6 +19,7 @@ import { useFeatureFlag } from "@/hooks/useFeatureFlags";
 import { TestAsRoleDialog } from "@/components/auth/TestAsRoleDialog";
 import { isStarterPlan } from "@/lib/starterPlan";
 import { NAV_GROUPS, STARTER_NAV_GROUPS, translateNavGroups, type NavItemDef } from "@/lib/navigation";
+import { useApprovalCount } from "@/hooks/useApprovalCount";
 
 interface AppSidebarProps {
   onOpenCommandPalette: () => void;
@@ -40,6 +41,8 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
   const [testAsOpen, setTestAsOpen] = useState(false);
   const isMobile = useIsMobile();
   const prefetchRoute = usePrefetchRoute();
+  const { count: approvalCount } = useApprovalCount();
+  const badgeCount = (item: NavItemDef) => (item.badge === "approvals" ? approvalCount?.total ?? 0 : 0);
   const kdsEnabled = useFeatureFlag("kds", false);
   const waiterEnabled = useFeatureFlag("waiter_app_enabled", false);
   const aggregatorsEnabled = useFeatureFlag("aggregators_enabled", false);
@@ -286,6 +289,11 @@ function AppSidebarBase({ onOpenCommandPalette }: AppSidebarProps) {
         {(!collapsed || isMobile) && (
           <>
             <span className="flex-1">{item.title}</span>
+            {badgeCount(item) > 0 && (
+              <Badge variant="default" className="h-5 min-w-5 justify-center px-1.5 text-[11px] tabular-nums" aria-label={t("app.approvals.waiting", { count: badgeCount(item) })}>
+                {badgeCount(item)}
+              </Badge>
+            )}
             {item.featureKey && (
               <FeatureReadinessIndicator featureKey={item.featureKey} showLabel={false} />
             )}
