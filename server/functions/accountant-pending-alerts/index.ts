@@ -5,7 +5,8 @@ import { hasValidCronSecret } from '../_shared/cronSecret.ts';
 import { env } from '../_runtime/env.ts';
 import { createClient } from '@matbex/client';
 import { sendTemplateEmail } from '../_shared/transactional-email-templates/send-email.ts';
-import { pendingExpenseReasons, inventoryNeedsAttention, pendingSignature, type PendingRecord } from './pending.ts';
+import { pendingExpenseReasons, inventoryNeedsAttention, pendingSignature, monthEndLines, type PendingRecord } from './pending.ts';
+import { restaurantChecklist } from '../../src/modules/close/close.service.ts';
 type Client = ReturnType<typeof createClient>;
 interface Target { restaurantId: string; tenantId: string; name: string; recipient: string }
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers:{...corsHeaders, 'Content-Type':'application/json'}});
@@ -56,52 +57,16 @@ async function check(client: Client, {restaurantId, tenantId, name, recipient}: 
     ...(u.length?[`${u.length} closed day(s) not posted · ${sar(sum(u,'total_sales'))} (Daily Profit → Auto-post)`]:[]),
     ...(n.length?[`${n.length} day(s) with sales but no End of Day · ${sar(sum(n,'pos_total'))} (Sales → Day-End)`]:[]),
   ];
-  // Month-end: card money not yet matched to a payout (1015), and whether last month is locked.
-  const now=new Date();
-  const lastMonthEnd=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),0)).toISOString().slice(0,10);
-  const lastMonthLabel=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1)).toLocaleString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
-  const [{data: cardAcct}, {data: lock, error: lErr}] = await Promise.all([
-    client.from('chart_of_accounts').select('id').eq('tenant_id',tenantId).eq('account_code','1015').maybeSingle(),
-    client.from('fiscal_period_locks').select('period_end').eq('restaurant_id',restaurantId).eq('is_locked',true).order('period_end',{ascending:false}).limit(1),
-  ]);
-  if(lErr) throw lErr;
-  let cardOutstanding=0;
-  if(cardAcct?.id){
-    for(let offset=0; ;offset+=1000){
-      const {data,error}=await client.from('account_transactions').select('debit,credit').eq('tenant_id',tenantId).eq('account_id',cardAcct.id).or('is_voided.is.null,is_voided.eq.false').range(offset,offset+999);
-      if(error) throw error;
-      cardOutstanding+=(data||[]).reduce((s: number,r: Record<string, unknown>)=>s+Number(r.debit||0)-Number(r.credit||0),0);
-      if(!data || data.length<1000) break;
-    }
-  }
-  const lastLocked=(lock?.[0]?.period_end as string|undefined) ?? null;
-  const {count: stockCounts, error: sErr}=await client.from('journal_entry_batches').select('id',{count:'exact',head:true})
-    .eq('tenant_id',tenantId).like('reference_number',`STOCK-%-${lastMonthEnd.slice(0,7).replace('-','')}`);
-  if(sErr) throw sErr;
-  const lastMonthKey=lastMonthEnd.slice(0,7).replace('-','');
-  const {count: overheadItems, error: oiErr}=await client.from('overhead_allocation').select('id',{count:'exact',head:true})
-    .eq('restaurant_id',restaurantId).eq('is_active',true).gt('monthly_amount',0).lte('created_at',`${lastMonthEnd}T23:59:59`);
-  if(oiErr) throw oiErr;
-  const {count: overheadAccrued, error: oaErr}=await client.from('journal_entry_batches').select('id',{count:'exact',head:true})
-    .eq('tenant_id',tenantId).like('reference_number',`OHACC-${lastMonthKey}%`);
-  if(oaErr) throw oaErr;
-  const {data: unpaidPayroll, error: pErr}=await client.from('payroll_records').select('amount')
-    .eq('restaurant_id',restaurantId).eq('ledger_posted',false).lte('period_end',lastMonthEnd);
-  if(pErr) throw pErr;
-  const payrollTotal=(unpaidPayroll||[]).reduce((s: number,r: Record<string, unknown>)=>s+Number(r.amount||0),0);
-  const monthEnd=[
-    ...(overheadItems && !overheadAccrued?[`Rent and overheads not accrued for ${lastMonthLabel} (Accounting → Daily Overhead → Month-end overhead accrual)`]:[]),
-    ...((unpaidPayroll||[]).length?[`${(unpaidPayroll||[]).length} salary record(s) not in the ledger · ${sar(payrollTotal)} (Staff → Payroll Journal)`]:[]),
-    ...(cardOutstanding>0.005?[`Card sales waiting for the payout to be recorded · ${sar(cardOutstanding)} (Accounting → Card Settlement Clearing)`]:[]),
-    ...(!stockCounts?[`No stock count posted for ${lastMonthLabel}: food cost not booked (COGS True-up → Month-end stock count)`]:[]),
-    ...(!lastLocked || lastLocked<lastMonthEnd?[`${lastMonthLabel} is not locked${lastLocked?` (last locked to ${lastLocked})`:' (no month locked yet)'} (Accounting → Period Close)`]:[]),
-  ];
+  // Month-end: the open rows of the close checklist (the same one the dashboards' Month-end box
+  // shows) for the last fiscal month that has ended, in the restaurant's timezone.
+  const checklist=await restaurantChecklist(restaurantId);
+  const monthEnd=monthEndLines(checklist.checks,sar);
   if(!pending.length && !low.length && !salesMissing.length && !monthEnd.length) return {status:'nothing_pending'};
   const signature=recipient+pendingSignature(expenses,inventory)+JSON.stringify(salesMissing)+JSON.stringify(monthEnd);
   const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature));
   const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
   const details=[...pending.slice(0,15).map(r=>`${r.description || 'Expense'} · ${pendingExpenseReasons(r).join(', ')}`),...low.slice(0,15).map(r=>`${r.name} · stock ${r.current_stock}, reorder level ${r.reorder_level}`)];
-  const result=await sendTemplateEmail('accountant-pending-alert',recipient,{templateData:{restaurant:name,salesMissing,monthEnd,expenses:pending.length,vat:pending.filter(r=>r.vat_split_status==='pending').length,inventory:low.length,details},idempotencyKey:`accountant-pending-${restaurantId}-${hash}`});
+  const result=await sendTemplateEmail('accountant-pending-alert',recipient,{templateData:{restaurant:name,month:checklist.month,salesMissing,monthEnd,expenses:pending.length,vat:pending.filter(r=>r.vat_split_status==='pending').length,inventory:low.length,details},idempotencyKey:`accountant-pending-${restaurantId}-${hash}`});
   return result.sent ? {status:'sent',expenses:pending.length,inventory:low.length} : {status:'suppressed'};
 }
 

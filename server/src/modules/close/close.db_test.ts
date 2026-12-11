@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { HttpError } from "../../lib/errors.js";
 import { closeModuleDb, moduleSql, withTestTransaction } from "../shared/db.js";
-import { getChecklist } from "./close.service.js";
+import { getChecklist, restaurantChecklist } from "./close.service.js";
 import { CHECK_KEYS, type Checklist, type CheckKey } from "./close.schema.js";
 
 type Fixture = { restaurantId: string; tenantId: string; ownerId: string; branchId: string };
@@ -122,4 +122,14 @@ test("a locked month is ok", async (t) => {
              values (${fx!.tenantId}, ${fx!.restaurantId}, ${p.periodStart}, ${p.periodEnd}, ${fx!.ownerId}, true)`;
     strictEqual(row(await get(fx!.ownerId), "period_locked").status, "ok");
   });
+});
+
+test("the job checklist (no signed-in user) matches the owner's whole-restaurant checklist", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  const job = await restaurantChecklist(fx.restaurantId);
+  const owner = await getChecklist({ restaurantId: fx.restaurantId }, as(fx.ownerId));
+  strictEqual(job.month, owner.month);
+  strictEqual(job.branchId, null);
+  strictEqual(JSON.stringify(job.checks), JSON.stringify(owner.checks));
+  await rejects(restaurantChecklist(randomUUID()), (e: unknown) => e instanceof HttpError && e.code === "restaurant_not_found");
 });
