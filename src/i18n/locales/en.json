@@ -4300,5 +4300,216 @@
     "savedOff": "Accounting work emails switched off",
     "failed": "Could not save the email setting",
     "ownerOnly": "Only an owner or manager can change this."
+  },
+  "vatReturn": {
+    "title": "VAT Return",
+    "basis": "Basis: Accrual",
+    "status": {
+      "draft": "Draft",
+      "ready": "Ready",
+      "submitted": "Submitted",
+      "paid": "Paid"
+    },
+    "zatca": "ZATCA",
+    "zatcaMode": "ZATCA Filing Mode",
+    "csv": "CSV",
+    "pdf": "PDF",
+    "save": "Save",
+    "saving": "Saving…",
+    "quarterly": "Quarterly",
+    "monthly": "Monthly",
+    "quarter": "Quarter",
+    "month": "Month",
+    "year": "Year",
+    "quarterOption": "Q{{q}} ({{from}}–{{to}})",
+    "quarterCode": "Q{{q}} {{year}}",
+    "steps": {
+      "1": "Data completeness",
+      "2": "VAT calculation",
+      "3": "Adjustments",
+      "4": "Final review"
+    },
+    "stepTitle": "{{n}}. {{label}}",
+    "warn": {
+      "unpostedTitle_one": "{{count}} closed day not posted",
+      "unpostedTitle_other": "{{count}} closed days not posted",
+      "unpostedMsg": "About {{amount}} of output VAT is not in the books yet. Post the days (Daily Profit → Auto-post) before filing.",
+      "noEodTitle_one": "{{count}} day with sales but no End of Day",
+      "noEodTitle_other": "{{count}} days with sales but no End of Day",
+      "noEodMsg": "About {{amount}} of output VAT. Close the days in Sales → Day-End and post them before filing.",
+      "vatSplitTitle_one": "{{count}} expense waiting for its VAT split",
+      "vatSplitTitle_other": "{{count}} expenses waiting for their VAT split",
+      "vatSplitMsg": "{{amount}} of input VAT is recorded on expenses but not yet in 1180. Review them in Pending VAT Split (only VAT on a valid tax invoice can be claimed); approved ones are then included here.",
+      "noOutputTitle": "No output VAT in the books",
+      "noOutputMsg": "No posted sales VAT for this period. Check that End of Day was closed and posted.",
+      "bigChangeTitle": "Large change from the previous period ({{pct}}%)",
+      "bigChangeMsg": "Sales VAT moved from {{from}} to {{to}}. Confirm this matches your business activity.",
+      "noReasonTitle": "Manual adjustments without a reason",
+      "noReasonMsg": "Add a note explaining your adjustments before filing. It is logged for audit."
+    },
+    "check": {
+      "sales": "Every day's sales closed and posted",
+      "purchases": "Expense VAT reviewed (no pending VAT splits)",
+      "vat": "Output VAT found in the books",
+      "adjReviewed": "Adjustments reviewed (Boxes 8–10, 14)",
+      "period": "Period has ended"
+    },
+    "saved": "VAT return saved",
+    "saveFailed": "Could not save the VAT return",
+    "noRestaurant": "No restaurant selected",
+    "stat": {
+      "outputBooks": "Output VAT in the books (2200)",
+      "inputBooks": "Input VAT in the books (1180)",
+      "notInBooks": "Not in the books yet (est. VAT)"
+    },
+    "salesTitle": "VAT on Sales",
+    "purchasesTitle": "VAT on Purchases",
+    "totalSales": "Total Sales",
+    "totalPurchases": "Total purchases",
+    "col": {
+      "box": "Box #",
+      "description": "Description",
+      "amount": "Amount",
+      "adjustment": "Adjustment",
+      "vatAmount": "VAT Amount"
+    },
+    "net": {
+      "title": "Net VAT due",
+      "box13": "Total VAT due for current period",
+      "box14": "Corrections from previous period (between SAR -15,000 and SAR 15,000)",
+      "box15": "VAT credit carried forward from previous period(s)",
+      "box16": "Net VAT due (or claim)"
+    },
+    "adjReason": "Reason for adjustments (logged for audit)",
+    "adjReasonPlaceholder": "e.g. correcting a Q4 invoice posted in the wrong month",
+    "notes": "Notes",
+    "notesPlaceholder": "Add any internal notes for this filing…",
+    "reset": "Reset adjustments",
+    "baseCurrency": "Amounts are shown in your base currency.",
+    "back": "Back",
+    "next": "Next",
+    "guide": {
+      "button": "Box guide",
+      "title": "How this maps to ZATCA",
+      "description": "A plain explanation of each ZATCA box.",
+      "box": "Box {{n}}",
+      "future": "Future-ready: this report is structured to support direct ZATCA API submission and Phase 2 e-invoicing.",
+      "items": {
+        "1": {
+          "name": "Standard rated sales (15%)",
+          "meaning": "Your POS sales: what you charged customers."
+        },
+        "2": {
+          "name": "Special citizen sales",
+          "meaning": "Healthcare, education and first-home VAT borne by the government."
+        },
+        "3": {
+          "name": "Zero rated sales",
+          "meaning": "Goods or services taxed at 0% (rare for restaurants)."
+        },
+        "4": {
+          "name": "Exports",
+          "meaning": "Sales outside KSA."
+        },
+        "5": {
+          "name": "Exempt sales",
+          "meaning": "Sales not subject to VAT."
+        },
+        "6": {
+          "name": "Total Sales",
+          "meaning": "Sum of Boxes 1–5, for reference only."
+        },
+        "7": {
+          "name": "Standard rated purchases (15%)",
+          "meaning": "Your purchase invoices and expenses with VAT."
+        },
+        "8": {
+          "name": "Imports: VAT at customs",
+          "meaning": "Imports where you paid VAT to customs."
+        },
+        "9": {
+          "name": "Imports: reverse charge",
+          "meaning": "Imports where you self-account VAT (Phase 2 e-invoice)."
+        },
+        "10": {
+          "name": "Zero rated purchases",
+          "meaning": "Purchases taxed at 0%."
+        },
+        "11": {
+          "name": "Exempt purchases",
+          "meaning": "Purchases without VAT."
+        },
+        "12": {
+          "name": "Total Purchases",
+          "meaning": "Sum of Boxes 7–11."
+        },
+        "13": {
+          "name": "VAT due for the period",
+          "meaning": "Output VAT (sales) minus input VAT (purchases)."
+        },
+        "14": {
+          "name": "Corrections",
+          "meaning": "Fixes from a prior return (limit ±SAR 15,000)."
+        },
+        "15": {
+          "name": "Credit carried forward",
+          "meaning": "Refund credit from previous returns applied here."
+        },
+        "16": {
+          "name": "Net VAT due (or claim)",
+          "meaning": "What you pay through SADAD, or claim back."
+        }
+      }
+    },
+    "final": {
+      "readyTitle": "Ready to submit to ZATCA",
+      "refundTitle": "Refund claim ready",
+      "period": "Period",
+      "payable": "VAT Payable",
+      "refund": "VAT Refund",
+      "sar": "SAR",
+      "sarAmount": "SAR {{amount}}",
+      "outputVat": "Output VAT",
+      "inputVat": "Input VAT",
+      "adjustments": "Adjustments",
+      "checksTitle": "Some checks are not complete",
+      "checksBody": "Go back to step 1 to confirm data completeness before marking as Ready.",
+      "sadad": "SADAD number (optional)",
+      "sadadPlaceholder": "e.g. 12345678901234",
+      "submittedAt": "Submission date",
+      "currentStatus": "Current status",
+      "downloadPdf": "Download ZATCA-ready PDF",
+      "openPortal": "Open ZATCA Portal",
+      "portalPath": "Indirect Taxes → VAT → Returns → File Return",
+      "portalHint": "On the ZATCA portal:",
+      "markReady": "Mark as Ready",
+      "markSubmitted": "Mark as Submitted",
+      "markPaid": "Mark as Paid"
+    },
+    "audit": {
+      "title": "Audit log",
+      "empty": "No manual adjustments recorded yet.",
+      "when": "When",
+      "field": "Field",
+      "old": "Old",
+      "new": "New",
+      "reason": "Reason"
+    },
+    "boxes": {
+      "box1": "Standard rated domestic sales (15%)",
+      "box1_1": "Standard rated domestic sales (5%)",
+      "box2": "Private Healthcare/Private Education/First house sales to citizens",
+      "box3": "Zero rated domestic sales",
+      "box4": "Exports",
+      "box5": "Exempt sales",
+      "box7": "Standard rated domestic purchases (15%)",
+      "box7_1": "Standard rated domestic purchases (5%)",
+      "box8": "Imports subject to VAT paid at customs (15%)",
+      "box8_1": "Imports subject to VAT paid at customs (5%)",
+      "box9": "Imports subject to VAT accounted for through reverse charge mechanism (15%)",
+      "box9_1": "Imports subject to VAT accounted for through reverse charge mechanism (5%)",
+      "box10": "Zero rated purchases",
+      "box11": "Exempt purchases"
+    }
   }
 }
