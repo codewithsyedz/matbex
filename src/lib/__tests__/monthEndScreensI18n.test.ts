@@ -75,3 +75,42 @@ describe("Fixed Assets translations", () => {
   });
 });
 
+describe("Installments translations", () => {
+  const inst = readFileSync(resolve(__dirname, "../../pages/Installments.tsx"), "utf8");
+  it("has every key it uses in English and Arabic", () => {
+    const keys = [
+      ...[...inst.matchAll(/t\(\s*"(installments\.[\w.]+)"/g)].map((m) => m[1]),
+      ...["active", "completed", "cancelled"].map((s) => `installments.planStatus.${s}`),
+      ...["tabby", "tamara", "bank", "supplier", "other"].map((s) => `installments.providers.${s}`),
+      ...["monthly", "biweekly", "weekly"].map((s) => `installments.frequencies.${s}`),
+    ];
+    expect(keys.length).toBeGreaterThan(120);
+    for (const k of keys) {
+      expect(has(en, k), `en ${k}`).toBe(true);
+      expect(has(ar, k), `ar ${k}`).toBe(true);
+    }
+  });
+});
+
+describe("translated month-end screens", () => {
+  const files = ["pages/VatReturn.tsx", "components/accounting/ChartOfAccountsManager.tsx", "pages/FixedAssets.tsx", "pages/Installments.tsx"]
+    .map((f) => readFileSync(resolve(__dirname, "../..", f), "utf8")).join("\n");
+  const value = (dict: unknown, key: string) => {
+    const node = key.split(".").reduce<unknown>((n, p) => (n as Record<string, unknown> | undefined)?.[p], dict);
+    if (typeof node === "string") return node;
+    const leaf = key.split(".").reduce<unknown>((n, p, i, a) => (i === a.length - 1 ? (n as Record<string, unknown>)?.[`${p}_other`] : (n as Record<string, unknown>)?.[p]), dict);
+    return typeof leaf === "string" ? leaf : "";
+  };
+  it("never uses a key with a {{placeholder}} without giving it values", () => {
+    const bare = [...files.matchAll(/t\(\s*"((?:vatReturn|coa|fixedAssets|installments)\.[\w.]+)"\s*\)/g)].map((m) => m[1]);
+    for (const k of bare) {
+      expect(value(en, k), `en ${k}`).not.toMatch(/\{\{/);
+      expect(value(ar, k), `ar ${k}`).not.toMatch(/\{\{/);
+    }
+  });
+  it("has no HTML entities left over from JSX text", () => {
+    const all = JSON.stringify([en.vatReturn, en.coa, en.fixedAssets, en.installments, ar.vatReturn, ar.coa, ar.fixedAssets, ar.installments]);
+    expect(all).not.toMatch(/&(amp|apos|quot);/);
+  });
+});
+
