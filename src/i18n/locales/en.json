@@ -1324,6 +1324,35 @@
     "inviteDialogTitle": "Invite Team Member",
     "inviteDialogDesc": "Send an invitation to join your restaurant team"
   },
+  "monthEnd": {
+    "title": "Month-end · {{month}}",
+    "fix": "Fix",
+    "hint": "Lock the month once these are done: nothing can change it afterwards.",
+    "openClose": "Open the Close page",
+    "rows": {
+      "days_without_end_of_day": "{{count}} day(s) with sales but no End of Day",
+      "days_end_of_day_open": "{{count}} End of Day(s) started but not closed",
+      "closed_days_not_posted": "{{count}} closed day(s) not posted to the ledger",
+      "journals_pending_approval": "{{count}} journal entr(ies) waiting for approval",
+      "expenses_pending": "{{count}} expense(s) not approved or not posted",
+      "vat_splits_pending": "{{count}} expense(s) waiting for a VAT split",
+      "card_clearing_outstanding": "Card sales waiting for the payout to be recorded",
+      "stock_count_posted": "No stock count posted: food cost for the month is not booked",
+      "overhead_accrual_posted": "Rent and overheads not accrued",
+      "payroll_not_posted": "{{count}} salary record(s) not in the ledger",
+      "vat_return": "VAT return not filed",
+      "trial_balance": "Trial balance does not balance",
+      "period_locked": "Month not locked"
+    },
+    "vatStatus": {
+      "draft": "draft",
+      "ready": "ready to file",
+      "missing": "not started",
+      "submitted": "submitted",
+      "paid": "paid",
+      "not_due": "not due"
+    }
+  },
   "finance": {
     "kpiLedger": {
       "netSales": "Revenue posted to the ledger for the selected branch and dates, net of returns and discounts.",

@@ -1324,6 +1324,35 @@
     "inviteDialogTitle": "دعوة عضو فريق",
     "inviteDialogDesc": "أرسل دعوة للانضمام إلى فريق مطعمك"
   },
+  "monthEnd": {
+    "title": "إقفال الشهر · {{month}}",
+    "fix": "معالجة",
+    "hint": "أقفل الشهر بعد إنجاز هذه البنود؛ لا يمكن تغييره بعدها.",
+    "openClose": "افتح صفحة الإقفال",
+    "rows": {
+      "days_without_end_of_day": "أيام فيها مبيعات بلا إقفال يومي: {{count}}",
+      "days_end_of_day_open": "إقفالات يومية بدأت ولم تُغلق: {{count}}",
+      "closed_days_not_posted": "أيام مغلقة غير مرحّلة إلى الدفتر: {{count}}",
+      "journals_pending_approval": "قيود بانتظار الموافقة: {{count}}",
+      "expenses_pending": "مصروفات غير معتمدة أو غير مرحّلة: {{count}}",
+      "vat_splits_pending": "مصروفات بانتظار تقسيم الضريبة: {{count}}",
+      "card_clearing_outstanding": "مبيعات بطاقات بانتظار تسجيل التحويل",
+      "stock_count_posted": "لا يوجد جرد مخزون مرحّل: تكلفة الطعام للشهر غير مسجلة",
+      "overhead_accrual_posted": "الإيجار والمصاريف الثابتة غير مستحقة",
+      "payroll_not_posted": "سجلات رواتب غير مرحّلة: {{count}}",
+      "vat_return": "إقرار ضريبة القيمة المضافة غير مقدَّم",
+      "trial_balance": "ميزان المراجعة غير متوازن",
+      "period_locked": "الشهر غير مقفل"
+    },
+    "vatStatus": {
+      "draft": "مسودة",
+      "ready": "جاهز للتقديم",
+      "missing": "لم يبدأ",
+      "submitted": "مقدَّم",
+      "paid": "مدفوع",
+      "not_due": "غير مستحق"
+    }
+  },
   "finance": {
     "kpiLedger": {
       "netSales": "الإيرادات المرحّلة إلى دفتر الأستاذ للفرع والفترة المحددين، بعد المرتجعات والخصومات.",
