@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { format, startOfMonth } from "date-fns";
 import { Banknote, CalendarIcon, Download, Landmark, Scale } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ import { useBranchLedger, type BranchLedgerRow } from "@/hooks/useBranchLedger";
 import { SettleBranchCardSalesDialog } from "@/components/finance/SettleBranchCardSalesDialog";
 
 export default function BranchLedger() {
+  const { t, i18n } = useTranslation();
   const { tenant } = useAuth();
   const { branches, activeBranchId, pinnedBranchId } = useBranch();
   const { format: fmt } = useCurrency();
@@ -39,13 +41,13 @@ export default function BranchLedger() {
   const branchScopeLabel = useMemo(
     () =>
       !branchId || branchId === "all"
-        ? "All branches"
+        ? t("branchLedger.allBranches")
         : branches.find((b) => b.id === branchId)?.name ?? branchId,
-    [branchId, branches],
+    [branchId, branches, t],
   );
 
   const branchName = (bid: string | null) =>
-    rows.find((r) => r.branchId === bid)?.branchName ?? (bid ? "Unknown branch" : "Unassigned");
+    rows.find((r) => r.branchId === bid)?.branchName ?? (bid ? t("branchLedger.unknownBranch") : t("branchLedger.unassigned"));
 
   const handleExportCsv = () => {
     const lines: string[] = [];
@@ -125,7 +127,7 @@ export default function BranchLedger() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast.success("Branch ledger exported");
+    toast.success(t("branchLedger.exported"));
   };
 
   const DatePick = ({ value, onChange, label }: { value: Date; onChange: (d: Date) => void; label: string }) => (
@@ -133,7 +135,7 @@ export default function BranchLedger() {
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="h-9 gap-1.5">
           <CalendarIcon className="h-3.5 w-3.5" />
-          {label} {format(value, "MMM d, yyyy")}
+          {label} {new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" }).format(value)}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="end">
@@ -154,20 +156,19 @@ export default function BranchLedger() {
         <div className="min-w-[240px] flex-1">
           <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
             <Scale className="h-7 w-7 text-primary" />
-            Branch Ledger
-          </h1>
+            {t("branchLedger.branchLedger")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Card sales, day-end adjustments and acquirer payouts per branch · {branchScopeLabel}
+            {t("branchLedger.subtitle", { scope: branchScopeLabel })}
           </p>
         </div>
 
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           <Select value={branchId} onValueChange={setBranchId}>
             <SelectTrigger className="h-9 w-[190px]">
-              <SelectValue placeholder="Branch" />
+              <SelectValue placeholder={t("branchLedger.branch")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All branches</SelectItem>
+              <SelectItem value="all">{t("branchLedger.allBranches")}</SelectItem>
               {branches.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.name}
@@ -176,8 +177,8 @@ export default function BranchLedger() {
             </SelectContent>
           </Select>
 
-          <DatePick value={from} onChange={setFrom} label="From" />
-          <DatePick value={to} onChange={setTo} label="To" />
+          <DatePick value={from} onChange={setFrom} label={t("branchLedger.from")} />
+          <DatePick value={to} onChange={setTo} label={t("branchLedger.to")} />
 
           <Button
             variant="outline"
@@ -187,18 +188,17 @@ export default function BranchLedger() {
             disabled={isLoading || rows.length === 0}
           >
             <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </Button>
+            {t("branchLedger.exportCsv")}</Button>
         </div>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[
-          { label: "Card gross", value: fmt(totals.posGross) },
-          { label: "Adjustments", value: fmt(totals.adjustments) },
-          { label: "Payouts received", value: fmt(totals.payoutsNet) },
-          { label: "Acquirer fees", value: fmt(totals.settlementFees) },
-          { label: "Unsettled", value: fmt(totals.unsettled) },
+          { label: t("branchLedger.kpi.cardGross"), value: fmt(totals.posGross) },
+          { label: t("branchLedger.kpi.adjustments"), value: fmt(totals.adjustments) },
+          { label: t("branchLedger.kpi.payouts"), value: fmt(totals.payoutsNet) },
+          { label: t("branchLedger.kpi.fees"), value: fmt(totals.settlementFees) },
+          { label: t("branchLedger.kpi.unsettled"), value: fmt(totals.unsettled) },
         ].map((k) => (
           <Card key={k.label}>
             <CardContent className="pt-6">
@@ -211,10 +211,9 @@ export default function BranchLedger() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-medium">Per branch</CardTitle>
+          <CardTitle className="text-base font-medium">{t("branchLedger.perBranch")}</CardTitle>
           <CardDescription>
-            Settling a branch posts the acquirer payout to the ledger and refreshes P&amp;L figures
-          </CardDescription>
+            {t("branchLedger.settlingABranchPostsThe")}</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
@@ -225,38 +224,37 @@ export default function BranchLedger() {
             </div>
           ) : rows.length === 0 ? (
             <div className="p-10 text-center text-sm text-muted-foreground">
-              Nothing recorded for this period.
-            </div>
+              {t("branchLedger.nothingRecordedForThisPeriod")}</div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Branch</TableHead>
-                    <TableHead className="text-right">Txns</TableHead>
-                    <TableHead className="text-right">Card gross</TableHead>
-                    <TableHead className="text-right">VAT</TableHead>
-                    <TableHead className="text-right">Adjustments</TableHead>
-                    <TableHead className="text-right">Payouts (net)</TableHead>
-                    <TableHead className="text-right">Unsettled</TableHead>
-                    <TableHead className="text-right">Settle</TableHead>
+                    <TableHead>{t("branchLedger.branch")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.txns")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.cardGross")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.vat")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.adjustments")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.payoutsNet")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.unsettled")}</TableHead>
+                    <TableHead className="text-end">{t("branchLedger.settle")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((r) => (
                     <TableRow key={r.branchId ?? "unassigned"}>
                       <TableCell className="font-medium">{r.branchName}</TableCell>
-                      <TableCell className="text-right tabular-nums">{r.txnCount}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(r.posGross)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(r.posVat)}</TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="text-end tabular-nums">{r.txnCount}</TableCell>
+                      <TableCell className="text-end tabular-nums">{fmt(r.posGross)}</TableCell>
+                      <TableCell className="text-end tabular-nums">{fmt(r.posVat)}</TableCell>
+                      <TableCell className="text-end tabular-nums">
                         {r.adjustmentCount ? fmt(r.adjustments) : "—"}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="text-end tabular-nums">
                         {r.payoutCount ? fmt(r.payoutsNet) : "—"}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(r.unsettled)}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end tabular-nums">{fmt(r.unsettled)}</TableCell>
+                      <TableCell className="text-end">
                         <Button
                           size="sm"
                           variant={r.unsettled > 0.005 ? "default" : "outline"}
@@ -264,8 +262,7 @@ export default function BranchLedger() {
                           onClick={() => setSettleRow(r)}
                         >
                           <Banknote className="h-3.5 w-3.5" />
-                          Settle
-                        </Button>
+                          {t("branchLedger.settle")}</Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -279,36 +276,36 @@ export default function BranchLedger() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base font-medium">Day-end adjustments</CardTitle>
-            <CardDescription>Active (unreversed) adjustments in the period</CardDescription>
+            <CardTitle className="text-base font-medium">{t("branchLedger.dayEndAdjustments")}</CardTitle>
+            <CardDescription>{t("branchLedger.activeUnreversedAdjustmentsInThe")}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             {adjustments.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">No adjustments.</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">{t("branchLedger.noAdjustments")}</div>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Branch</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead className="text-right">Ledger</TableHead>
+                      <TableHead>{t("branchLedger.date")}</TableHead>
+                      <TableHead>{t("branchLedger.branch")}</TableHead>
+                      <TableHead>{t("branchLedger.reason")}</TableHead>
+                      <TableHead className="text-end">{t("branchLedger.amount")}</TableHead>
+                      <TableHead className="text-end">{t("branchLedger.ledger")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {adjustments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell className="whitespace-nowrap">
-                          {format(new Date(`${a.businessDate}T12:00:00`), "MMM d")}
+                          {new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(new Date(`${a.businessDate}T12:00:00`))}
                         </TableCell>
                         <TableCell>{branchName(a.branchId)}</TableCell>
                         <TableCell className="capitalize">{a.reason.replace(/_/g, " ")}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(a.amount)}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end tabular-nums">{fmt(a.amount)}</TableCell>
+                        <TableCell className="text-end">
                           <Badge variant={a.ledgerPosted ? "default" : "outline"}>
-                            {a.ledgerPosted ? "Posted" : "Pending"}
+                            {a.ledgerPosted ? t("branchLedger.posted") : t("branchLedger.pending")}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -324,35 +321,34 @@ export default function BranchLedger() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Landmark className="h-4 w-4 text-muted-foreground" />
-              Acquirer payouts
-            </CardTitle>
-            <CardDescription>Settlements banked in the period</CardDescription>
+              {t("branchLedger.acquirerPayouts")}</CardTitle>
+            <CardDescription>{t("branchLedger.settlementsBankedInThePeriod")}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             {payouts.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">No payouts recorded.</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">{t("branchLedger.noPayoutsRecorded")}</div>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Branch</TableHead>
-                      <TableHead className="text-right">Gross</TableHead>
-                      <TableHead className="text-right">Fee</TableHead>
-                      <TableHead className="text-right">Net</TableHead>
+                      <TableHead>{t("branchLedger.date")}</TableHead>
+                      <TableHead>{t("branchLedger.branch")}</TableHead>
+                      <TableHead className="text-end">{t("branchLedger.gross")}</TableHead>
+                      <TableHead className="text-end">{t("branchLedger.fee")}</TableHead>
+                      <TableHead className="text-end">{t("branchLedger.net")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {payouts.map((p) => (
                       <TableRow key={p.id}>
                         <TableCell className="whitespace-nowrap">
-                          {format(new Date(`${p.depositDate}T12:00:00`), "MMM d")}
+                          {new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(new Date(`${p.depositDate}T12:00:00`))}
                         </TableCell>
                         <TableCell>{branchName(p.branchId)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(p.gross)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(p.fee)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(p.net)}</TableCell>
+                        <TableCell className="text-end tabular-nums">{fmt(p.gross)}</TableCell>
+                        <TableCell className="text-end tabular-nums">{fmt(p.fee)}</TableCell>
+                        <TableCell className="text-end tabular-nums">{fmt(p.net)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

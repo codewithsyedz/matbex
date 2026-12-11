@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { format, startOfMonth, endOfMonth, subDays } from "date-fns";
 import {
@@ -30,22 +31,25 @@ import { useDailyOverhead, type DailyOverheadClosure, type DailyOverheadStatus }
 import OverheadDayBreakdown from "@/components/accounting/OverheadDayBreakdown";
 import { OverheadAccrualCard } from "@/components/accounting/OverheadAccrualCard";
 
-const STATUS_META: Record<DailyOverheadStatus | "unopened", { label: string; className: string }> = {
-  unopened: { label: "Open Day", className: "bg-muted text-muted-foreground" },
-  draft: { label: "Draft", className: "bg-muted text-muted-foreground" },
-  reopened: { label: "Reopened", className: "bg-muted text-muted-foreground" },
-  finalized: { label: "Finalized", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
-  posting_failed: { label: "GL Posting Failed", className: "bg-destructive/15 text-destructive" },
-  posted: { label: "Posted", className: "bg-primary/15 text-primary" },
-  adjusted: { label: "Adjusted", className: "bg-primary/15 text-primary" },
+const STATUS_TONE: Record<DailyOverheadStatus | "unopened", string> = {
+  unopened: "bg-muted text-muted-foreground",
+  draft: "bg-muted text-muted-foreground",
+  reopened: "bg-muted text-muted-foreground",
+  finalized: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  posting_failed: "bg-destructive/15 text-destructive",
+  posted: "bg-primary/15 text-primary",
+  adjusted: "bg-primary/15 text-primary",
 };
+const WORKFLOW = ["open", "review", "finalize", "lock", "post", "posted"] as const;
 
 function StatusBadge({ status }: { status: DailyOverheadStatus | "unopened" }) {
-  const meta = STATUS_META[status] ?? STATUS_META.draft;
-  return <Badge variant="outline" className={meta.className}>{meta.label}</Badge>;
+  const { t, i18n } = useTranslation();
+  const key = STATUS_TONE[status] ? status : "draft";
+  return <Badge variant="outline" className={STATUS_TONE[key]}>{t(`overheadClosing.status.${key}`)}</Badge>;
 }
 
 export default function DailyOverheadClosing() {
+  const { t, i18n } = useTranslation();
   const { format: formatCurrency } = useCurrency();
   const { activeBranchId, pinnedBranchId } = useBranch();
   const { isOwner, isManager, isAccountant } = usePermissions();
@@ -108,7 +112,7 @@ export default function DailyOverheadClosing() {
 
   const handleFinalize = async () => {
     if (!Number.isFinite(effectiveAmount) || effectiveAmount < 0) {
-      toast.error("Enter a valid overhead amount");
+      toast.error(t("overheadClosing.toast.invalidAmount"));
       return;
     }
     try {
@@ -123,7 +127,7 @@ export default function DailyOverheadClosing() {
       });
       toast.success(`Day ${businessDate} finalized and posted`);
     } catch (e: any) {
-      toast.error(e?.message ?? "Failed to finalize the day");
+      toast.error(e?.message || t("overheadClosing.toast.finalizeFailed"));
     }
   };
 
@@ -143,9 +147,9 @@ export default function DailyOverheadClosing() {
       await reopenDay.mutateAsync({ closureId: row.id, reason: reopenReason });
       setReopenOpen(false);
       setReopenReason("");
-      toast.success("Day reopened for review");
+      toast.success(t("overheadClosing.toast.reopened"));
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not reopen the day");
+      toast.error(e?.message || t("overheadClosing.toast.reopenFailed"));
     }
   };
 
@@ -160,9 +164,9 @@ export default function DailyOverheadClosing() {
       setAdjustOpen(false);
       setAdjustAmount("");
       setAdjustReason("");
-      toast.success("Adjustment posted (original entry reversed)");
+      toast.success(t("overheadClosing.toast.adjusted"));
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not post the adjustment");
+      toast.error(e?.message || t("overheadClosing.toast.adjustFailed"));
     }
   };
 
@@ -175,7 +179,7 @@ export default function DailyOverheadClosing() {
     const body = rows.map(r => [
       r.business_date,
       Number(r.overhead_amount).toFixed(2),
-      STATUS_META[r.status]?.label ?? r.status,
+      r.status,
       r.gl_reference,
       r.posted_at ? format(new Date(r.posted_at), "yyyy-MM-dd HH:mm") : "",
       r.original_amount != null ? Number(r.original_amount).toFixed(2) : "",
@@ -193,19 +197,17 @@ export default function DailyOverheadClosing() {
   return (
     <div className="container mx-auto max-w-7xl py-5 md:py-7 space-y-5 md:space-y-6">
       <header className="space-y-1">
-        <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">Daily Overhead Closing</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">{t("overheadClosing.dailyOverheadClosing")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Review the day&apos;s overhead, finalize it, and post it automatically to the General Ledger.
-        </p>
+          {t("overheadClosing.reviewTheDayAposS")}</p>
       </header>
 
       {!canManage && (
         <Alert>
           <Lock className="h-4 w-4" />
-          <AlertTitle>View only</AlertTitle>
+          <AlertTitle>{t("overheadClosing.viewOnly")}</AlertTitle>
           <AlertDescription>
-            Only finance roles (owner, manager, accountant) can finalize, adjust, or reverse daily overhead.
-          </AlertDescription>
+            {t("overheadClosing.onlyFinanceRolesOwnerManager")}</AlertDescription>
         </Alert>
       )}
 
@@ -214,10 +216,10 @@ export default function DailyOverheadClosing() {
       {/* Workflow strip */}
       <Card>
         <CardContent className="pt-6 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {["Open Day", "Review Overhead / Day", "Finalize Day", "Lock Overhead", "Post to GL", "Posted"].map((step, i, arr) => (
+          {WORKFLOW.map((step, i, arr) => (
             <span key={step} className="flex items-center gap-2">
               <span className={i <= (status === "posted" || status === "adjusted" ? 5 : isLocked ? 3 : 1) ? "font-medium text-foreground" : ""}>
-                {step}
+                {t(`overheadClosing.workflow.${step}`)}
               </span>
               {i < arr.length - 1 && <span aria-hidden>→</span>}
             </span>
@@ -231,10 +233,9 @@ export default function DailyOverheadClosing() {
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-3">
             <div>
               <CardTitle className="text-base font-medium flex items-center gap-2">
-                <CalendarDays className="h-4 w-4" /> Business Day
-              </CardTitle>
+                <CalendarDays className="h-4 w-4" /> {t("overheadClosing.businessDay")}</CardTitle>
               <CardDescription>
-                {branchId ? "Scoped to the active branch" : "Consolidated (no branch scope)"}
+                {branchId ? t("overheadClosing.scopedToTheActiveBranch") : t("overheadClosing.consolidatedNoBranchScope")}
               </CardDescription>
             </div>
             <StatusBadge status={status} />
@@ -242,7 +243,7 @@ export default function DailyOverheadClosing() {
           <CardContent className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="business-date">Business date</Label>
+                <Label htmlFor="business-date">{t("overheadClosing.businessDate")}</Label>
                 <Input
                   id="business-date"
                   type="date"
@@ -253,7 +254,7 @@ export default function DailyOverheadClosing() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="overhead-amount" className="flex items-center gap-2">
-                  Overhead / Day
+                  {t("overheadClosing.overheadPerDay")}
                   {isLocked && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
                 </Label>
                 <Input
@@ -267,10 +268,10 @@ export default function DailyOverheadClosing() {
                 />
                 <p className="text-xs text-muted-foreground">
                   {isLocked
-                    ? "Locked — finalized values are read-only. Use an adjustment to correct."
+                    ? t("overheadClosing.lockedFinalizedValuesAreRead")
                     : overheadLoading
-                      ? "Calculating suggested overhead…"
-                      : `Calculated: ${formatCurrency(suggested)} / day`}
+                      ? t("overheadClosing.calculatingSuggestedOverhead")
+                      : t("overheadClosing.calculated", { amount: formatCurrency(suggested) })}
                 </p>
               </div>
             </div>
@@ -286,20 +287,20 @@ export default function DailyOverheadClosing() {
             ) : (
               <div className="grid gap-3 rounded-lg border p-4 text-sm sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-muted-foreground">GL Reference</p>
+                  <p className="text-xs text-muted-foreground">{t("overheadClosing.glReference")}</p>
                   <p className="font-mono">{row?.gl_reference ?? previewReference}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">GL Posting Date</p>
-                  <p>{row?.posted_at ? format(new Date(row.posted_at), "dd MMM yyyy HH:mm") : "—"}</p>
+                  <p className="text-xs text-muted-foreground">{t("overheadClosing.glPostingDate")}</p>
+                  <p>{row?.posted_at ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.posted_at)) : "—"}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Finalized</p>
-                  <p>{row?.finalized_at ? format(new Date(row.finalized_at), "dd MMM yyyy HH:mm") : "Not finalized"}</p>
+                  <p className="text-xs text-muted-foreground">{t("overheadClosing.finalized")}</p>
+                  <p>{row?.finalized_at ? format(new Date(row.finalized_at), "dd MMM yyyy HH:mm") : t("overheadClosing.notFinalized")}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Accounting entry</p>
-                  <p className="text-xs">DR Daily Overhead Expense · CR Accrued Overhead</p>
+                  <p className="text-xs text-muted-foreground">{t("overheadClosing.accountingEntry")}</p>
+                  <p className="text-xs">{t("overheadClosing.drDailyOverheadExpenseCr")}</p>
                 </div>
               </div>
             )}
@@ -307,10 +308,10 @@ export default function DailyOverheadClosing() {
             {row?.status === "posting_failed" && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>GL posting failed</AlertTitle>
+                <AlertTitle>{t("overheadClosing.glPostingFailed")}</AlertTitle>
                 <AlertDescription className="space-y-2">
-                  <p className="text-xs">{row.posting_error ?? "Unknown error"}</p>
-                  <p className="text-xs">The day stays finalized and locked. Retry is idempotent.</p>
+                  <p className="text-xs">{row.posting_error ?? t("overheadClosing.unknownError")}</p>
+                  <p className="text-xs">{t("overheadClosing.theDayStaysFinalizedAnd")}</p>
                 </AlertDescription>
               </Alert>
             )}
@@ -318,9 +319,9 @@ export default function DailyOverheadClosing() {
             {(row?.status === "posted" || row?.status === "adjusted") && (
               <Alert>
                 <CheckCircle2 className="h-4 w-4" />
-                <AlertTitle>Posted to the General Ledger</AlertTitle>
+                <AlertTitle>{t("overheadClosing.postedToTheGeneralLedger")}</AlertTitle>
                 <AlertDescription className="text-xs">
-                  {formatCurrency(Number(row.overhead_amount))} posted under reference {row.gl_reference}. This entry is immutable.
+                  {t("overheadClosing.postedUnder", { amount: formatCurrency(Number(row.overhead_amount)), reference: row.gl_reference })}
                 </AlertDescription>
               </Alert>
             )}
@@ -330,19 +331,17 @@ export default function DailyOverheadClosing() {
             <div className="flex flex-wrap gap-2">
               {!isLocked && (
                 <Button onClick={handleFinalize} disabled={!canManage || finalizeDay.isPending}>
-                  <Lock className="mr-2 h-4 w-4" />
-                  Finalize Day &amp; Post ({formatCurrency(effectiveAmount || 0)})
+                  <Lock className="me-2 h-4 w-4" />
+                  {t("overheadClosing.finalizeAndPost", { amount: formatCurrency(effectiveAmount || 0) })}
                 </Button>
               )}
               {row?.status === "posting_failed" && (
                 <Button onClick={handleRetry} disabled={!canManage || retryPosting.isPending}>
-                  <RefreshCw className="mr-2 h-4 w-4" /> Retry GL Posting
-                </Button>
+                  <RefreshCw className="me-2 h-4 w-4" /> {t("overheadClosing.retryGlPosting")}</Button>
               )}
               {row && ["finalized", "posting_failed"].includes(row.status) && (
                 <Button variant="outline" onClick={() => setReopenOpen(true)} disabled={!canManage}>
-                  <Unlock className="mr-2 h-4 w-4" /> Reopen Day
-                </Button>
+                  <Unlock className="me-2 h-4 w-4" /> {t("overheadClosing.reopenDay")}</Button>
               )}
               {row && ["posted", "adjusted"].includes(row.status) && (
                 <Button
@@ -350,8 +349,7 @@ export default function DailyOverheadClosing() {
                   onClick={() => { setAdjustAmount(Number(row.overhead_amount).toFixed(2)); setAdjustOpen(true); }}
                   disabled={!canManage}
                 >
-                  <PencilLine className="mr-2 h-4 w-4" /> Adjust / Reverse
-                </Button>
+                  <PencilLine className="me-2 h-4 w-4" /> {t("overheadClosing.adjustReverse")}</Button>
               )}
             </div>
           </CardContent>
@@ -361,31 +359,30 @@ export default function DailyOverheadClosing() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-medium flex items-center gap-2">
-              <History className="h-4 w-4" /> Audit Trail
-            </CardTitle>
-            <CardDescription>Every finalize, posting, retry and adjustment.</CardDescription>
+              <History className="h-4 w-4" /> {t("overheadClosing.auditTrail")}</CardTitle>
+            <CardDescription>{t("overheadClosing.everyFinalizePostingRetryAnd")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <ScrollArea className="h-[320px] pr-3">
+            <ScrollArea className="h-[320px] pe-3">
               {(audit.data ?? []).length === 0 ? (
-                <p className="text-sm text-muted-foreground">No activity for this business date yet.</p>
+                <p className="text-sm text-muted-foreground">{t("overheadClosing.noActivityForThisBusiness")}</p>
               ) : (
                 <ol className="space-y-4">
                   {(audit.data ?? []).map(a => (
-                    <li key={a.id} className="border-l-2 border-border pl-3">
+                    <li key={a.id} className="border-l-2 border-border ps-3">
                       <p className="text-sm font-medium capitalize">{a.action.replace(/_/g, " ")}</p>
                       <p className="text-xs text-muted-foreground">
-                        {format(new Date(a.performed_at), "dd MMM yyyy HH:mm")}
+                        {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(a.performed_at))}
                       </p>
                       {a.amount_after != null && (
-                        <p className="text-xs">Amount: {formatCurrency(Number(a.amount_after))}
+                        <p className="text-xs">
                           {a.amount_before != null && a.amount_before !== a.amount_after
-                            ? ` (was ${formatCurrency(Number(a.amount_before))})`
-                            : ""}
+                            ? t("overheadClosing.auditAmountWas", { amount: formatCurrency(Number(a.amount_after)), was: formatCurrency(Number(a.amount_before)) })
+                            : t("overheadClosing.auditAmount", { amount: formatCurrency(Number(a.amount_after)) })}
                         </p>
                       )}
                       {a.gl_reference && <p className="font-mono text-xs text-muted-foreground">{a.gl_reference}</p>}
-                      {a.reason && <p className="text-xs italic">Reason: {a.reason}</p>}
+                      {a.reason && <p className="text-xs italic">{t("overheadClosing.auditReason", { reason: a.reason })}</p>}
                       {a.error_message && <p className="text-xs text-destructive">{a.error_message}</p>}
                     </li>
                   ))}
@@ -401,40 +398,38 @@ export default function DailyOverheadClosing() {
         <CardHeader className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-3">
           <div>
             <CardTitle className="text-base font-medium flex items-center gap-2">
-              <FileText className="h-4 w-4" /> Overhead Posting Report
-            </CardTitle>
-            <CardDescription>Daily overhead, posted vs unposted, GL references and adjustments.</CardDescription>
+              <FileText className="h-4 w-4" /> {t("overheadClosing.overheadPostingReport")}</CardTitle>
+            <CardDescription>{t("overheadClosing.dailyOverheadPostedVsUnposted")}</CardDescription>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
-              <Label className="text-xs">From</Label>
+              <Label className="text-xs">{t("overheadClosing.from")}</Label>
               <Input type="date" value={periodStart} onChange={e => setPeriodStart(e.target.value)} className="w-[150px]" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">To</Label>
+              <Label className="text-xs">{t("overheadClosing.to")}</Label>
               <Input type="date" value={periodEnd} onChange={e => setPeriodEnd(e.target.value)} className="w-[150px]" />
             </div>
             <Button variant="outline" onClick={exportCsv} disabled={(period.data ?? []).length === 0}>
-              <Download className="mr-2 h-4 w-4" /> CSV
-            </Button>
+              <Download className="me-2 h-4 w-4" /> {t("overheadClosing.csv")}</Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Total Overhead</p>
+              <p className="text-xs text-muted-foreground">{t("overheadClosing.totalOverhead")}</p>
               <p className="text-lg font-light">{formatCurrency(totals.total)}</p>
             </div>
             <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Posted</p>
+              <p className="text-xs text-muted-foreground">{t("overheadClosing.posted")}</p>
               <p className="text-lg font-light text-primary">{formatCurrency(totals.posted)}</p>
             </div>
             <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Unposted</p>
+              <p className="text-xs text-muted-foreground">{t("overheadClosing.unposted")}</p>
               <p className="text-lg font-light">{formatCurrency(totals.unposted)}</p>
             </div>
             <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Adjusted / Failed</p>
+              <p className="text-xs text-muted-foreground">{t("overheadClosing.adjustedFailed")}</p>
               <p className="text-lg font-light">{totals.adjustedCount} / {totals.failedCount}</p>
             </div>
           </div>
@@ -443,11 +438,11 @@ export default function DailyOverheadClosing() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Business Date</TableHead>
-                  <TableHead className="text-right">Overhead</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>GL Reference</TableHead>
-                  <TableHead>Posted At</TableHead>
+                  <TableHead>{t("overheadClosing.businessDate2")}</TableHead>
+                  <TableHead className="text-end">{t("overheadClosing.overhead")}</TableHead>
+                  <TableHead>{t("overheadClosing.status")}</TableHead>
+                  <TableHead>{t("overheadClosing.glReference")}</TableHead>
+                  <TableHead>{t("overheadClosing.postedAt")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -456,14 +451,13 @@ export default function DailyOverheadClosing() {
                 ) : (period.data ?? []).length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
-                      No overhead closures in this period.
-                    </TableCell>
+                      {t("overheadClosing.noOverheadClosuresInThis")}</TableCell>
                   </TableRow>
                 ) : (
                   (period.data ?? []).map(r => (
                     <TableRow key={r.id} className="cursor-pointer" onClick={() => setBusinessDate(r.business_date)}>
                       <TableCell>{format(new Date(r.business_date), "dd MMM yyyy")}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(Number(r.overhead_amount))}</TableCell>
+                      <TableCell className="text-end">{formatCurrency(Number(r.overhead_amount))}</TableCell>
                       <TableCell><StatusBadge status={r.status} /></TableCell>
                       <TableCell className="font-mono text-xs">{r.gl_reference}</TableCell>
                       <TableCell className="text-xs">
@@ -482,18 +476,17 @@ export default function DailyOverheadClosing() {
       <Dialog open={reopenOpen} onOpenChange={setReopenOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reopen finalized day</DialogTitle>
+            <DialogTitle>{t("overheadClosing.reopenFinalizedDay")}</DialogTitle>
             <DialogDescription>
-              Reopening unlocks the overhead value for review. Only days that are not yet posted can be reopened.
-            </DialogDescription>
+              {t("overheadClosing.reopeningUnlocksTheOverheadValue")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="reopen-reason">Reason (required)</Label>
+            <Label htmlFor="reopen-reason">{t("overheadClosing.reasonRequired")}</Label>
             <Textarea id="reopen-reason" value={reopenReason} onChange={e => setReopenReason(e.target.value)} />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReopenOpen(false)}>Cancel</Button>
-            <Button onClick={handleReopen} disabled={!reopenReason.trim() || reopenDay.isPending}>Reopen</Button>
+            <Button variant="outline" onClick={() => setReopenOpen(false)}>{t("overheadClosing.cancel")}</Button>
+            <Button onClick={handleReopen} disabled={!reopenReason.trim() || reopenDay.isPending}>{t("overheadClosing.reopen")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -502,26 +495,24 @@ export default function DailyOverheadClosing() {
       <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Authorised overhead adjustment</DialogTitle>
+            <DialogTitle>{t("overheadClosing.authorisedOverheadAdjustment")}</DialogTitle>
             <DialogDescription>
-              The original posting is reversed and the corrected amount is posted as a new entry. The original transactions stay intact.
-            </DialogDescription>
+              {t("overheadClosing.theOriginalPostingIsReversed")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="adjust-amount">Corrected overhead amount</Label>
+              <Label htmlFor="adjust-amount">{t("overheadClosing.correctedOverheadAmount")}</Label>
               <Input id="adjust-amount" type="number" step="0.01" min="0" value={adjustAmount} onChange={e => setAdjustAmount(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="adjust-reason">Reason (required)</Label>
+              <Label htmlFor="adjust-reason">{t("overheadClosing.reasonRequired")}</Label>
               <Textarea id="adjust-reason" value={adjustReason} onChange={e => setAdjustReason(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAdjustOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setAdjustOpen(false)}>{t("overheadClosing.cancel")}</Button>
             <Button onClick={handleAdjust} disabled={!adjustReason.trim() || adjustAmount === "" || adjustDay.isPending}>
-              Post adjustment
-            </Button>
+              {t("overheadClosing.postAdjustment")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

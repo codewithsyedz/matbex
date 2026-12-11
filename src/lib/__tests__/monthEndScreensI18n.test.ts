@@ -93,7 +93,8 @@ describe("Installments translations", () => {
 });
 
 describe("translated month-end screens", () => {
-  const files = ["pages/VatReturn.tsx", "components/accounting/ChartOfAccountsManager.tsx", "pages/FixedAssets.tsx", "pages/Installments.tsx"]
+  const files = ["pages/VatReturn.tsx", "components/accounting/ChartOfAccountsManager.tsx", "pages/FixedAssets.tsx", "pages/Installments.tsx",
+    "pages/PendingVatSplit.tsx", "pages/DayEndStatusMatrix.tsx", "pages/BranchLedger.tsx", "pages/DailyOverheadClosing.tsx"]
     .map((f) => readFileSync(resolve(__dirname, "../..", f), "utf8")).join("\n");
   const value = (dict: unknown, key: string) => {
     const node = key.split(".").reduce<unknown>((n, p) => (n as Record<string, unknown> | undefined)?.[p], dict);
@@ -102,15 +103,36 @@ describe("translated month-end screens", () => {
     return typeof leaf === "string" ? leaf : "";
   };
   it("never uses a key with a {{placeholder}} without giving it values", () => {
-    const bare = [...files.matchAll(/t\(\s*"((?:vatReturn|coa|fixedAssets|installments)\.[\w.]+)"\s*\)/g)].map((m) => m[1]);
+    const bare = [...files.matchAll(/t\(\s*"((?:vatReturn|coa|fixedAssets|installments|pendingVatSplit|dayEndMatrix|branchLedger|overheadClosing)\.[\w.]+)"\s*\)/g)].map((m) => m[1]);
     for (const k of bare) {
       expect(value(en, k), `en ${k}`).not.toMatch(/\{\{/);
       expect(value(ar, k), `ar ${k}`).not.toMatch(/\{\{/);
     }
   });
   it("has no HTML entities left over from JSX text", () => {
-    const all = JSON.stringify([en.vatReturn, en.coa, en.fixedAssets, en.installments, ar.vatReturn, ar.coa, ar.fixedAssets, ar.installments]);
+    const nss = ["vatReturn", "coa", "fixedAssets", "installments", "pendingVatSplit", "dayEndMatrix", "branchLedger", "overheadClosing"] as const;
+    const all = JSON.stringify(nss.flatMap((n) => [en[n], ar[n]]));
     expect(all).not.toMatch(/&(amp|apos|quot);/);
+  });
+});
+
+describe("smaller month-end pages", () => {
+  it("have every key they use in English and Arabic", () => {
+    const pages = ["PendingVatSplit", "DayEndStatusMatrix", "BranchLedger", "DailyOverheadClosing"]
+      .map((f) => readFileSync(resolve(__dirname, "../../pages", `${f}.tsx`), "utf8")).join("\n");
+    const keys = [
+      ...[...pages.matchAll(/t\(\s*"((?:pendingVatSplit|dayEndMatrix|branchLedger|overheadClosing)\.[\w.]+)"/g)].map((m) => m[1]),
+      ...["open", "draft", "closed", "partially_reversed", "reversed", "reopened"].map((s) => `dayEndMatrix.status.${s}`),
+      ...["draft", "closed", "partially_reversed", "reversed", "reopened"].map((s) => `dayEndMatrix.short.${s}`),
+      ...["unopened", "draft", "reopened", "finalized", "posting_failed", "posted", "adjusted"].map((s) => `overheadClosing.status.${s}`),
+      ...["open", "review", "finalize", "lock", "post", "posted"].map((s) => `overheadClosing.workflow.${s}`),
+      ...["cardGross", "adjustments", "payouts", "fees", "unsettled"].map((s) => `branchLedger.kpi.${s}`),
+    ];
+    expect(keys.length).toBeGreaterThan(100);
+    for (const k of keys) {
+      expect(has(en, k), `en ${k}`).toBe(true);
+      expect(has(ar, k), `ar ${k}`).toBe(true);
+    }
   });
 });
 
