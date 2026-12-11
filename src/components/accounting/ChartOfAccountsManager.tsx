@@ -7,6 +7,7 @@ import {
 import { PostingRuleAlert } from "@/components/accounting/PostingRuleAlert";
 import { useRecordPostingRejection } from "@/hooks/usePostingRejections";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Plus, Pencil, Trash2, Search, Lock, CircleDollarSign, Building2, Landmark, TrendingUp, ShoppingCart, Receipt, GitBranch, Eye, EyeOff } from "lucide-react";
-import { useChartOfAccounts, AccountType, ChartOfAccount, ACCOUNT_CODE_RANGES, ACCOUNT_TYPE_LABELS } from "@/hooks/useChartOfAccounts";
+import { useChartOfAccounts, AccountType, ChartOfAccount, ACCOUNT_CODE_RANGES } from "@/hooks/useChartOfAccounts";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExportCoATemplateButton } from "./ExportCoATemplateButton";
@@ -50,6 +51,8 @@ export function ChartOfAccountsManager() {
   const { accounts, accountsByType, isLoading, createAccount, updateAccount, deleteAccount, visibleBranchIdsFor } = useChartOfAccounts();
   const { format: formatCurrency } = useCurrency();
   const { branches } = useBranch();
+  const { t } = useTranslation();
+  const typeLabel = (type: AccountType) => t(`coa.types.${type}`);
   
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -135,7 +138,7 @@ export function ChartOfAccountsManager() {
           values: { action: "create" },
         });
       }
-      else toast.error((err as Error)?.message ?? "Could not create the account");
+      else toast.error((err as Error)?.message || t("coa.createFailed"));
     }
   };
 
@@ -193,7 +196,7 @@ export function ChartOfAccountsManager() {
           values: { action: "update" },
         });
       }
-      else toast.error((err as Error)?.message ?? "Could not update the account");
+      else toast.error((err as Error)?.message || t("coa.updateFailed"));
     }
   };
 
@@ -262,32 +265,28 @@ export function ChartOfAccountsManager() {
           <div>
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <CircleDollarSign className="h-5 w-5" />
-              Chart of Accounts
+              {t("coa.title")}
             </CardTitle>
-            <CardDescription>
-              Manage your financial account structure with enforced classification rules
-            </CardDescription>
+            <CardDescription>{t("coa.subtitle")}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <ExportCoATemplateButton />
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>
               <Button onClick={() => resetForm()}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Account
+                <Plus className="h-4 w-4 me-2" />
+                {t("coa.add")}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Create New Account</DialogTitle>
-                <DialogDescription>
-                  Add a new account to your Chart of Accounts
-                </DialogDescription>
+                <DialogTitle>{t("coa.createTitle")}</DialogTitle>
+                <DialogDescription>{t("coa.createDescription")}</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 {ruleViolation && <PostingRuleAlert violation={ruleViolation} onNavigate={() => setIsCreateDialogOpen(false)} />}
                 <div className="space-y-2">
-                  <Label>Account Type</Label>
+                  <Label>{t("coa.type")}</Label>
                   <Select
                     value={formData.account_type}
                     onValueChange={(value: AccountType) => {
@@ -306,9 +305,9 @@ export function ChartOfAccountsManager() {
                         <SelectItem key={type} value={type}>
                           <div className="flex items-center gap-2">
                             {ACCOUNT_TYPE_ICONS[type]}
-                            <span>{ACCOUNT_TYPE_LABELS[type]}</span>
-                            <span className="text-muted-foreground text-xs">
-                              ({ACCOUNT_CODE_RANGES[type].min}-{ACCOUNT_CODE_RANGES[type].max})
+                            <span>{typeLabel(type)}</span>
+                            <span className="text-muted-foreground text-xs" dir="ltr">
+                              {t("coa.rangeShort", { min: ACCOUNT_CODE_RANGES[type].min, max: ACCOUNT_CODE_RANGES[type].max })}
                             </span>
                           </div>
                         </SelectItem>
@@ -316,43 +315,43 @@ export function ChartOfAccountsManager() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    {ACCOUNT_CODE_RANGES[formData.account_type].label}
+                    {t("coa.range", { group: t(`coa.groups.${formData.account_type}`), min: ACCOUNT_CODE_RANGES[formData.account_type].min, max: ACCOUNT_CODE_RANGES[formData.account_type].max })}
                   </p>
                 </div>
                 
                 <div className="space-y-2">
-                  <Label>Account Code</Label>
+                  <Label>{t("coa.code")}</Label>
                   <Input
                     value={formData.account_code}
                     onChange={e => setFormData(prev => ({ ...prev, account_code: e.target.value }))}
-                    placeholder={`e.g., ${ACCOUNT_CODE_RANGES[formData.account_type].min}`}
+                    placeholder={t("coa.codePlaceholder", { code: ACCOUNT_CODE_RANGES[formData.account_type].min })}
                     maxLength={4}
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <Label>Account Name</Label>
+                  <Label>{t("coa.name")}</Label>
                   <Input
                     value={formData.account_name}
                     onChange={e => setFormData(prev => ({ ...prev, account_name: e.target.value }))}
-                    placeholder="e.g., Cash in Bank"
+                    placeholder={t("coa.namePlaceholder")}
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <Label>Description (Optional)</Label>
+                  <Label>{t("coa.descriptionOptional")}</Label>
                   <Textarea
                     value={formData.description}
                     onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                    placeholder="Brief description of this account..."
+                    placeholder={t("coa.descriptionPlaceholder")}
                     rows={2}
                   />
                 </div>
                 
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label>System Account</Label>
-                    <p className="text-xs text-muted-foreground">Protected from modifications</p>
+                    <Label>{t("coa.system")}</Label>
+                    <p className="text-xs text-muted-foreground">{t("coa.systemHint")}</p>
                   </div>
                   <Switch
                     checked={formData.is_system_account}
@@ -362,13 +361,13 @@ export function ChartOfAccountsManager() {
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                  Cancel
+                  {t("coa.cancel")}
                 </Button>
                 <Button 
                   onClick={handleCreate}
                   disabled={!formData.account_code || !formData.account_name || createAccount.isPending}
                 >
-                  {createAccount.isPending ? "Creating..." : "Create Account"}
+                  {createAccount.isPending ? t("coa.creating") : t("coa.create")}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -379,12 +378,12 @@ export function ChartOfAccountsManager() {
       <CardContent className="space-y-4">
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by account name or code..."
+            placeholder={t("coa.search")}
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            className="pl-10"
+            className="ps-10"
           />
         </div>
 
@@ -397,14 +396,14 @@ export function ChartOfAccountsManager() {
             return (
               <AccordionItem key={type} value={type}>
                 <AccordionTrigger className="hover:no-underline">
-                  <div className="flex items-center justify-between w-full pr-4">
+                  <div className="flex items-center justify-between w-full pe-4">
                     <div className="flex items-center gap-3">
                       <Badge className={ACCOUNT_TYPE_COLORS[type]}>
                         {ACCOUNT_TYPE_ICONS[type]}
-                        <span className="ml-1">{ACCOUNT_TYPE_LABELS[type]}</span>
+                        <span className="ms-1">{typeLabel(type)}</span>
                       </Badge>
                       <span className="text-muted-foreground text-sm">
-                        {typeAccounts.length} account{typeAccounts.length !== 1 ? 's' : ''}
+                        {t("coa.count", { count: typeAccounts.length })}
                       </span>
                     </div>
                     <span className="font-medium text-sm">
@@ -415,18 +414,18 @@ export function ChartOfAccountsManager() {
                 <AccordionContent>
                   {typeAccounts.length === 0 ? (
                     <p className="text-muted-foreground text-sm py-4 text-center">
-                      No accounts in this category
+                      {t("coa.empty")}
                     </p>
                   ) : (
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-24">Code</TableHead>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Description</TableHead>
-                          <TableHead className="text-right">Balance</TableHead>
-                          <TableHead className="text-center">Status</TableHead>
-                          <TableHead className="text-right">Actions</TableHead>
+                          <TableHead className="w-24">{t("coa.col.code")}</TableHead>
+                          <TableHead>{t("coa.col.name")}</TableHead>
+                          <TableHead>{t("coa.col.description")}</TableHead>
+                          <TableHead className="text-end">{t("coa.col.balance")}</TableHead>
+                          <TableHead className="text-center">{t("coa.col.status")}</TableHead>
+                          <TableHead className="text-end">{t("coa.col.actions")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -446,12 +445,12 @@ export function ChartOfAccountsManager() {
                             <TableCell className="text-muted-foreground text-sm max-w-[200px] truncate">
                               {account.description || '-'}
                             </TableCell>
-                            <TableCell className="text-right font-medium">
+                            <TableCell className="text-end font-medium tabular-nums">
                               {formatCurrency(account.balance)}
                             </TableCell>
                             <TableCell className="text-center">
                               <Badge variant={account.is_active ? "default" : "secondary"}>
-                                {account.is_active ? 'Active' : 'Inactive'}
+                                {account.is_active ? t("coa.active") : t("coa.inactive")}
                               </Badge>
                             </TableCell>
                             <TableCell>
@@ -460,7 +459,8 @@ export function ChartOfAccountsManager() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => setVisibilityAccount(account)}
-                                  title="Manage branch visibility"
+                                  title={t("coa.visibility")}
+                                  aria-label={t("coa.visibility")}
                                 >
                                   {(() => {
                                     const v = visibleBranchIdsFor(account.id);
@@ -472,7 +472,8 @@ export function ChartOfAccountsManager() {
                                   size="icon"
                                   onClick={() => setBranchSubAccountParent(account)}
                                   disabled={account.is_system_account}
-                                  title="Create branch sub-accounts"
+                                  title={t("coa.subAccounts")}
+                                  aria-label={t("coa.subAccounts")}
                                 >
                                   <GitBranch className="h-4 w-4" />
                                 </Button>
@@ -481,6 +482,8 @@ export function ChartOfAccountsManager() {
                                   size="icon"
                                   onClick={() => handleEdit(account)}
                                   disabled={account.is_system_account}
+                                  title={t("coa.edit")}
+                                  aria-label={t("coa.edit")}
                                 >
                                   <Pencil className="h-4 w-4" />
                                 </Button>
@@ -490,25 +493,24 @@ export function ChartOfAccountsManager() {
                                       variant="ghost"
                                       size="icon"
                                       disabled={account.has_transactions || account.is_system_account}
+                                      title={t("coa.delete")}
+                                      aria-label={t("coa.delete")}
                                     >
                                       <Trash2 className="h-4 w-4 text-destructive" />
                                     </Button>
                                   </AlertDialogTrigger>
                                   <AlertDialogContent>
                                     <AlertDialogHeader>
-                                      <AlertDialogTitle>Delete Account</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        Are you sure you want to delete "{account.account_name}"? 
-                                        This action cannot be undone.
-                                      </AlertDialogDescription>
+                                      <AlertDialogTitle>{t("coa.deleteTitle")}</AlertDialogTitle>
+                                      <AlertDialogDescription>{t("coa.deleteBody", { name: account.account_name })}</AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogCancel>{t("coa.cancel")}</AlertDialogCancel>
                                       <AlertDialogAction 
                                         onClick={() => handleDelete(account.id)}
                                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                       >
-                                        Delete
+                                        {t("coa.deleteConfirm")}
                                       </AlertDialogAction>
                                     </AlertDialogFooter>
                                   </AlertDialogContent>
@@ -530,26 +532,24 @@ export function ChartOfAccountsManager() {
         <Dialog open={!!editingAccount} onOpenChange={(open) => !open && setEditingAccount(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Edit Account</DialogTitle>
-              <DialogDescription>
-                Update account details. Account code and type cannot be changed.
-              </DialogDescription>
+              <DialogTitle>{t("coa.editTitle")}</DialogTitle>
+              <DialogDescription>{t("coa.editDescription")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               {ruleViolation && <PostingRuleAlert violation={ruleViolation} onNavigate={() => setEditingAccount(null)} />}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Account Code</Label>
+                  <Label>{t("coa.code")}</Label>
                   <Input value={formData.account_code} disabled className="bg-muted" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Account Type</Label>
-                  <Input value={ACCOUNT_TYPE_LABELS[formData.account_type]} disabled className="bg-muted" />
+                  <Label>{t("coa.type")}</Label>
+                  <Input value={typeLabel(formData.account_type)} disabled className="bg-muted" />
                 </div>
               </div>
               
               <div className="space-y-2">
-                <Label>Account Name</Label>
+                <Label>{t("coa.name")}</Label>
                 <Input
                   value={formData.account_name}
                   onChange={e => setFormData(prev => ({ ...prev, account_name: e.target.value }))}
@@ -557,7 +557,7 @@ export function ChartOfAccountsManager() {
               </div>
               
               <div className="space-y-2">
-                <Label>Description</Label>
+                <Label>{t("coa.description")}</Label>
                 <Textarea
                   value={formData.description}
                   onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
@@ -567,8 +567,8 @@ export function ChartOfAccountsManager() {
               
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label>Active</Label>
-                  <p className="text-xs text-muted-foreground">Deactivated accounts won't appear in selections</p>
+                  <Label>{t("coa.active")}</Label>
+                  <p className="text-xs text-muted-foreground">{t("coa.activeHint")}</p>
                 </div>
                 <Switch
                   checked={editingAccount?.is_active ?? true}
@@ -578,13 +578,13 @@ export function ChartOfAccountsManager() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditingAccount(null)}>
-                Cancel
+                {t("coa.cancel")}
               </Button>
               <Button 
                 onClick={handleUpdate}
                 disabled={!formData.account_name || updateAccount.isPending}
               >
-                {updateAccount.isPending ? "Saving..." : "Save Changes"}
+                {updateAccount.isPending ? t("coa.saving") : t("coa.save")}
               </Button>
             </DialogFooter>
           </DialogContent>
