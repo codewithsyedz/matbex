@@ -1325,6 +1325,16 @@
     "inviteDialogDesc": "Send an invitation to join your restaurant team"
   },
   "finance": {
+    "kpiLedger": {
+      "netSales": "Revenue posted to the ledger for the selected branch and dates, net of returns and discounts.",
+      "cogs": "Cost of goods sold posted to the ledger for the selected branch and dates.",
+      "grossProfit": "Revenue minus cost of goods sold, from the ledger. Margin is a percentage of revenue.",
+      "netIncome": "Gross profit minus expenses posted to the ledger: the same figure as the Profit & Loss report."
+    },
+    "notBooked": "Recorded at POS, not yet in the books: {{amount}}.",
+    "notBookedLink": "See what to close",
+    "fromLedger": "From the ledger.",
+    "openProfitLoss": "Open Profit & Loss",
     "title": "Finance Dashboard",
     "subtitle": "Read-only finance overview",
     "kpi": {
