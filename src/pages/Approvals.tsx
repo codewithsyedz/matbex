@@ -6,6 +6,7 @@ import { RouteSeo } from "@/components/seo/RouteSeo";
 import { ExpenseApprovalQueue } from "@/components/expenses/ExpenseApprovalQueue";
 import { PendingJournalEntriesCard } from "@/components/accounting/PendingJournalEntriesCard";
 import { useApprovalCount } from "@/hooks/useApprovalCount";
+import { approvalBreakdown } from "@/components/approvals/approvalBreakdown";
 
 /**
  * Approvals inbox: expenses and journal entries waiting for an owner or manager, on one page.
@@ -34,7 +35,7 @@ export default function Approvals() {
         <p className="text-sm text-muted-foreground mt-1">
           {canApprove
             ? count
-              ? t("app.approvals.breakdown", { journals: count.journals, expenses: count.expenses })
+              ? approvalBreakdown(t, count)
               : t("app.approvals.subtitle")
             : t("app.approvals.notApprover")}
         </p>

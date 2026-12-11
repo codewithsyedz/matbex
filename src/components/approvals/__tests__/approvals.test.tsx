@@ -23,7 +23,7 @@ describe("approvals banner on the owner and manager dashboard", () => {
     count = { journals: 2, expenses: 1, total: 3 };
     banner();
     expect(screen.getByText("3 approvals waiting")).toBeInTheDocument();
-    expect(screen.getByText("2 journal entries · 1 expenses waiting for approval")).toBeInTheDocument();
+    expect(screen.getByText("2 journal entries · 1 expense waiting for approval")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Review approvals" }).getAttribute("href")).toBe("/accounting/approvals");
   });
 
@@ -45,8 +45,20 @@ describe("approvals in the sidebar", () => {
     expect(buildCrumbs("/accounting/approvals").map((c) => c.label)).toEqual(["Dashboard", "Approvals"]);
   });
 
-  it("has the same keys in Arabic", () => {
-    expect(Object.keys(ar.app.approvals).sort()).toEqual(Object.keys(en.app.approvals).sort());
+  it("uses singular and plural forms for each count", async () => {
+    const { approvalBreakdown } = await import("../approvalBreakdown");
+    const t = i18n.getFixedT("en");
+    expect(approvalBreakdown(t, { journals: 1, expenses: 0 })).toBe("1 journal entry · 0 expenses waiting for approval");
+    expect(approvalBreakdown(t, { journals: 3, expenses: 1 })).toBe("3 journal entries · 1 expense waiting for approval");
+    i18n.addResourceBundle("ar", "translation", ar, true, true);
+    for (const n of [0, 1, 2, 5, 11, 100]) {
+      expect(approvalBreakdown(i18n.getFixedT("ar"), { journals: n, expenses: n })).toBe(`القيود: ${n} · المصروفات: ${n} بانتظار الموافقة`);
+    }
+  });
+
+  it("has Arabic for every label", () => {
+    const base = (keys: string[]) => [...new Set(keys.map((k) => k.replace(/_(zero|one|two|few|many|other)$/, "")))].sort();
+    expect(base(Object.keys(ar.app.approvals))).toEqual(base(Object.keys(en.app.approvals)));
     expect(typeof ar.productNav.Approvals).toBe("string");
   });
 });
