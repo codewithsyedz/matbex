@@ -1445,7 +1445,11 @@
     "approvals": {
       "title": "Approvals",
       "subtitle": "Expenses and journal entries waiting for an owner or manager to approve them.",
-      "breakdown": "{{journals}} journal entries · {{expenses}} expenses waiting for approval",
+      "breakdown": "{{journals}} · {{expenses}} waiting for approval",
+      "journalCount_one": "{{count}} journal entry",
+      "journalCount_other": "{{count}} journal entries",
+      "expenseCount_one": "{{count}} expense",
+      "expenseCount_other": "{{count}} expenses",
       "waiting_one": "{{count}} approval waiting",
       "waiting_other": "{{count}} approvals waiting",
       "review": "Review approvals",

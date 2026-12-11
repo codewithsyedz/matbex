@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApprovalCount } from "@/hooks/useApprovalCount";
+import { approvalBreakdown } from "./approvalBreakdown";
 
 /** Dashboard notice for owners and managers when journal entries or expenses wait for approval. */
 export function ApprovalsWaitingBanner() {
@@ -15,7 +16,7 @@ export function ApprovalsWaitingBanner() {
         <Inbox className="h-4 w-4 text-primary" />
         <span className="font-medium">{t("app.approvals.waiting", { count: count.total })}</span>
         <span className="text-muted-foreground">
-          {t("app.approvals.breakdown", { journals: count.journals, expenses: count.expenses })}
+          {approvalBreakdown(t, count)}
         </span>
       </p>
       <Button asChild size="sm">

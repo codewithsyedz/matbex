@@ -1445,7 +1445,9 @@
     "approvals": {
       "title": "الموافقات",
       "subtitle": "المصروفات والقيود التي تنتظر موافقة المالك أو المدير.",
-      "breakdown": "{{journals}} قيد · {{expenses}} مصروف بانتظار الموافقة",
+      "breakdown": "{{journals}} · {{expenses}} بانتظار الموافقة",
+      "journalCount": "القيود: {{count}}",
+      "expenseCount": "المصروفات: {{count}}",
       "waiting_one": "{{count}} موافقة معلّقة",
       "waiting_other": "{{count}} موافقات معلّقة",
       "review": "مراجعة الموافقات",
