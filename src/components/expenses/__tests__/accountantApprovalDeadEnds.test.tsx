@@ -57,7 +57,7 @@ describe("accountants never land on an approval permission message", () => {
   it("the accountant's review list opens that view for approval rows, not the expenses page", () => {
     const source = readFileSync(resolve(process.cwd(), "src/pages/AccountantDashboard.tsx"), "utf8");
     expect(source).toContain('reason === "approval" ? <Button variant="ghost" size="sm" onClick={() => setWaitingExpenseId(e.id)}>');
-    expect(source).toContain('L("Waiting for owner/manager"');
+    expect(source).toContain('approval: t("accountantDashboard.reasons.approval")');
   });
 
   it("has Arabic for every new label", () => {

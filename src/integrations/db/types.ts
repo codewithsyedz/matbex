@@ -261,6 +261,48 @@ export type Database = {
             },
           ]
       }
+      accountant_alert_settings: {
+        Row: {
+          enabled: boolean
+          recipient_email: string | null
+          restaurant_id: string
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          recipient_email?: string | null
+          restaurant_id: string
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          recipient_email?: string | null
+          restaurant_id?: string
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+            {
+              foreignKeyName: "accountant_alert_settings_restaurant_id_fkey"
+              columns: ["restaurant_id"]
+              isOneToOne: true
+              referencedRelation: "restaurants"
+              referencedColumns: ["id"]
+            },
+            {
+              foreignKeyName: "accountant_alert_settings_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       accounting_account_mappings: {
         Row: {
           created_at: string
@@ -7375,6 +7417,8 @@ export type Database = {
           created_at: string | null
           id: string
           is_locked: boolean | null
+          lock_open_items: Json | null
+          lock_override_reason: string | null
           locked_at: string
           locked_by: string
           period_end: string
@@ -7391,6 +7435,8 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_locked?: boolean | null
+          lock_open_items?: Json | null
+          lock_override_reason?: string | null
           locked_at?: string
           locked_by: string
           period_end: string
@@ -7407,6 +7453,8 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_locked?: boolean | null
+          lock_open_items?: Json | null
+          lock_override_reason?: string | null
           locked_at?: string
           locked_by?: string
           period_end?: string
