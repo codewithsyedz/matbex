@@ -10,6 +10,7 @@ import type postgres from "postgres";
 import { HttpError } from "../../lib/errors.js";
 import { closeModuleDb, moduleSql, withTestTransaction } from "../shared/db.js";
 import { alertMissingSalesDays, describeFailure, getSalesPosting, postClosedSalesDays, postSalesDay, saveSalesPosting } from "./sales-posting.js";
+import { getApprovalCount } from "../approvals/approvals.service.js";
 
 type Fixture = { restaurantId: string; tenantId: string; ownerId: string; branchId: string };
 let fx: Fixture | null = null;
@@ -122,6 +123,53 @@ test("days closed before automatic posting, reopened days and switched-off branc
     strictEqual((await run()).due, 0);
     strictEqual(JSON.stringify(await postSalesDay(reopened, { onClose: true }, as(fx!.ownerId))), JSON.stringify({ posted: false, reason: "auto_post_off" }));
     ok((await getSalesPosting(fx!.restaurantId, as(fx!.ownerId))).days.some((d) => d.salesDayId === reopened && d.status === "auto_off"));
+  });
+});
+
+// COD-19 (decision COD-8): journals the system makes from a sales day post without approval, so the
+// day's revenue is in the ledger P&L at once, whoever posts it. Manual journal entries keep approval.
+const revenue = async (tx: T, date: string) => {
+  await tx`select set_config('request.jwt.claims', ${JSON.stringify(as(fx!.ownerId))}, true)`;
+  const rows = await tx<{ amount: number }[]>`
+    select coalesce(sum(period_amount), 0)::float8 as amount
+      from public.get_profit_loss_by_branch(${fx!.tenantId}::uuid, ${date}::date, ${date}::date, ${fx!.branchId}::uuid)
+     where account_type = 'revenue'`;
+  return Math.round(rows[0].amount * 100) / 100;
+};
+
+test("a sales day posted by an accountant needs no approval: its revenue is in the ledger P&L at once", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const id = await closedDay(tx, await user(tx, "cashier"), { date: "2019-05-02" });
+    strictEqual(await revenue(tx, "2019-05-02"), 0);
+    const pendingBefore = (await getApprovalCount({ restaurantId: fx!.restaurantId }, as(fx!.ownerId))).journals;
+
+    const accountant = await user(tx, "accountant");
+    ok((await postSalesDay(id, {}, as(accountant))).posted);
+    const d = await day(tx, id);
+    const [b] = await tx<{ approval_status: string; is_posted: boolean; staged: boolean }[]>`
+      select approval_status, is_posted, pending_lines is not null as staged from public.journal_entry_batches where id = ${d.ledger_batch_id}`;
+    ok(b.approval_status === "approved" && b.is_posted && !b.staged, JSON.stringify(b));
+    // 115 cash + 230 card, VAT included at 15%: 300 of revenue, booked now.
+    strictEqual(await revenue(tx, "2019-05-02"), 300);
+    strictEqual((await getApprovalCount({ restaurantId: fx!.restaurantId }, as(fx!.ownerId))).journals, pendingBefore);
+  });
+});
+
+test("a manual journal entry by an accountant still waits for approval and stays out of the P&L", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const accountant = await user(tx, "accountant");
+    const [rev] = await tx<{ id: string }[]>`select id from public.chart_of_accounts where tenant_id = ${fx!.tenantId} and account_code = '4000' and is_active limit 1`;
+    const [cash] = await tx<{ id: string }[]>`select id from public.chart_of_accounts where tenant_id = ${fx!.tenantId} and account_code = '1000' and is_active limit 1`;
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify(as(accountant))}, true)`;
+    const [b] = await tx<{ approval_status: string; is_posted: boolean }[]>`
+      insert into public.journal_entry_batches (tenant_id, branch_id, batch_date, description, entry_type, journal_type, created_by, is_posted, approval_status, pending_lines)
+      values (${fx!.tenantId}, ${fx!.branchId}, '2019-05-03', 'manual test', 'adjustment', 'manual', ${accountant}, true, 'approved',
+              ${JSON.stringify([{ account_id: cash.id, debit: 50, credit: 0 }, { account_id: rev.id, debit: 0, credit: 50 }])}::text::jsonb)
+      returning approval_status, is_posted`;
+    ok(b.approval_status === "pending" && !b.is_posted, JSON.stringify(b));
+    strictEqual(await revenue(tx, "2019-05-03"), 0);
   });
 });
 
