@@ -35,7 +35,8 @@ export const DEFAULT_FUNCTION_SCHEDULES: Record<string, string | null> = {
   "send-weekly-digest": "0 9 * * 0",
   // Subscription quantity = active branches (report-only unless BRANCH_BILLING_ENABLED=true).
   "sync-branch-billing": "20 * * * *",
-  // Same check the accountant dashboard runs on refresh; unchanged backlogs are not re-sent.
+  // Same check the accountant dashboard runs on refresh, for restaurants that switched it on
+  // (accountant_alert_settings); unchanged backlogs are not re-sent.
   "accountant-pending-alerts": "0 9 * * *",
   // Moyasar-billed subscriptions: renewal reminders (7/3/1 days) and past due after the paid-until date.
   "subscription-renewals": "0 9 * * *",

@@ -42,7 +42,7 @@ describe("MonthEndBox", () => {
     checks = [row("journals_pending_approval", "todo", 3, 120), row("vat_return", "todo", 1, null, "draft"), row("period_locked", "blocked")];
     renderBox();
     expect(await screen.findByText("Month-end · 2026-11")).toBeInTheDocument();
-    expect(screen.getByText("3 journal entr(ies) waiting for approval")).toBeInTheDocument();
+    expect(screen.getByText("3 journal entries waiting for approval")).toBeInTheDocument();
     expect(screen.getByText("· SAR 120.00")).toBeInTheDocument();
     expect(screen.getByText("· draft")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Fix" }).map((a) => a.getAttribute("href"))).toEqual(["/fix/journals_pending_approval", "/fix/vat_return", "/fix/period_locked"]);
@@ -60,7 +60,8 @@ describe("MonthEndBox", () => {
 
   it("has a label for every checklist row, in English and Arabic", () => {
     for (const key of CHECK_KEYS) {
-      expect(typeof en.monthEnd.rows[key]).toBe("string");
+      const enRows = en.monthEnd.rows as Record<string, string>;
+      expect(typeof (enRows[key] ?? enRows[`${key}_other`])).toBe("string");
       expect(typeof ar.monthEnd.rows[key]).toBe("string");
     }
   });

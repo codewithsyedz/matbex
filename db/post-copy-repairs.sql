@@ -15,6 +15,7 @@
 -- no-repair: 20261116195051_subscription_vat_invoices_superadmin_mfa.sql (production has no subscription_payments)
 -- no-repair: 20261117210248_entitlements_map.sql (new catalogue table, not overwritten by the copy)
 -- no-repair: 20261118090243_tenant_costs_data_export_erasure.sql (the storage step keeps this bucket)
+-- no-repair: 20261211160342_accountant_alert_settings.sql (new table, not overwritten by the copy)
 
 -- repairs: 20261111190452_customer_account_receivables.sql
 INSERT INTO public.chart_of_accounts (tenant_id, account_code, account_name, account_type, is_active, description)

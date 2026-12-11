@@ -1330,16 +1330,23 @@
     "hint": "Lock the month once these are done: nothing can change it afterwards.",
     "openClose": "Open the Close page",
     "rows": {
-      "days_without_end_of_day": "{{count}} day(s) with sales but no End of Day",
-      "days_end_of_day_open": "{{count}} End of Day(s) started but not closed",
-      "closed_days_not_posted": "{{count}} closed day(s) not posted to the ledger",
-      "journals_pending_approval": "{{count}} journal entr(ies) waiting for approval",
-      "expenses_pending": "{{count}} expense(s) not approved or not posted",
-      "vat_splits_pending": "{{count}} expense(s) waiting for a VAT split",
+      "days_without_end_of_day_one": "{{count}} day with sales but no End of Day",
+      "days_without_end_of_day_other": "{{count}} days with sales but no End of Day",
+      "days_end_of_day_open_one": "{{count}} End of Day started but not closed",
+      "days_end_of_day_open_other": "{{count}} End of Days started but not closed",
+      "closed_days_not_posted_one": "{{count}} closed day not posted to the ledger",
+      "closed_days_not_posted_other": "{{count}} closed days not posted to the ledger",
+      "journals_pending_approval_one": "{{count}} journal entry waiting for approval",
+      "journals_pending_approval_other": "{{count}} journal entries waiting for approval",
+      "expenses_pending_one": "{{count}} expense not approved or not posted",
+      "expenses_pending_other": "{{count}} expenses not approved or not posted",
+      "vat_splits_pending_one": "{{count}} expense waiting for a VAT split",
+      "vat_splits_pending_other": "{{count}} expenses waiting for a VAT split",
       "card_clearing_outstanding": "Card sales waiting for the payout to be recorded",
       "stock_count_posted": "No stock count posted: food cost for the month is not booked",
       "overhead_accrual_posted": "Rent and overheads not accrued",
-      "payroll_not_posted": "{{count}} salary record(s) not in the ledger",
+      "payroll_not_posted_one": "{{count}} salary record not in the ledger",
+      "payroll_not_posted_other": "{{count}} salary records not in the ledger",
       "vat_return": "VAT return not filed",
       "trial_balance": "Trial balance does not balance",
       "period_locked": "Month not locked"
@@ -4217,5 +4224,81 @@
     "posted": "Sales posted to {{account}}",
     "nothingToPost": "No sales on this day: nothing to post",
     "closedWithoutFinance": "Day closed. A manager, owner or accountant will post it to the ledger."
+  },
+  "accountantDashboard": {
+    "reasons": {
+      "mapping": "Account missing",
+      "posting": "Awaiting posting",
+      "approval": "Waiting for owner/manager",
+      "vat": "VAT review"
+    },
+    "tiles": {
+      "inputVat": "Input VAT · posted",
+      "inputVatDetail": "Expense VAT recorded",
+      "expenses": "Expenses",
+      "outstanding": "Outstanding",
+      "inventory": "Inventory · current",
+      "pending": "Pending corrections",
+      "pendingDetail": "All dates · selected branch",
+      "lowStock_one": "{{count}} low-stock item",
+      "lowStock_other": "{{count}} low-stock items"
+    },
+    "title": "Accountant dashboard",
+    "refresh": "Refresh dashboard",
+    "addInventory": "Add inventory",
+    "recordExpense": "Record expense",
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "from": "From",
+    "to": "To",
+    "loadError": "Could not load accounting data",
+    "retry": "Retry",
+    "missingSales": {
+      "title": "Sales missing from the ledger",
+      "hint": "Until these are fixed, revenue, VAT and cash in the books are short. All dates, selected branch.",
+      "post": "Post them",
+      "closeDays": "Close them in Sales → Day-End",
+      "unposted_one": "{{count}} closed day not posted",
+      "unposted_other": "{{count}} closed days not posted",
+      "noEod_one": "{{count}} day with sales but no End of Day",
+      "noEod_other": "{{count}} days with sales but no End of Day"
+    },
+    "reviews": {
+      "filter": "Filter reviews",
+      "all": "All reviews",
+      "title": "Corrections & reviews",
+      "reconciliation": "Ledger reconciliation",
+      "date": "Date",
+      "expense": "Expense",
+      "review": "Review",
+      "amount": "Amount",
+      "unassigned": "Unassigned",
+      "view": "View",
+      "open": "Review",
+      "empty": "No pending corrections",
+      "viewAll": "View all expenses"
+    },
+    "links": {
+      "vatSplits": "Pending VAT splits",
+      "inventory": "Inventory",
+      "profitLoss": "Profit & Loss",
+      "chartOfAccounts": "Chart of accounts"
+    },
+    "email": {
+      "error": "Accounting alert could not be sent. Refresh to retry.",
+      "suppressed": "Email alerts are blocked for {{email}} by its email preferences or delivery status.",
+      "on": "Email alerts: {{email}} · checked when this dashboard opens or refreshes"
+    }
+  },
+  "accountingAlerts": {
+    "title": "Accounting work emails",
+    "description": "A daily email at 09:00 listing open accounting work: expenses to review, sales missing from the ledger, month-end steps and low stock. Sent only when the list changes.",
+    "enable": "Send daily accounting work emails",
+    "recipient": "Send to",
+    "recipientRequired": "Enter the email address to send alerts to",
+    "savedOn": "Accounting work emails switched on",
+    "savedOff": "Accounting work emails switched off",
+    "failed": "Could not save the email setting",
+    "ownerOnly": "Only an owner or manager can change this."
   }
 }

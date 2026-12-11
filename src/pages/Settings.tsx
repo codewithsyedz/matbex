@@ -39,6 +39,7 @@ import { WhatsAppSummarySettings } from "@/components/settings/WhatsAppSummarySe
 import { TwilioSettings } from "@/components/settings/TwilioSettings";
 import { TwilioCredentialsForm } from "@/components/settings/TwilioCredentialsForm";
 import { WhatsAppSummaryPreview } from "@/components/settings/WhatsAppSummaryPreview";
+import { AccountingAlertsCard } from "@/components/settings/AccountingAlertsCard";
 import { RiyadhCutoffTester } from "@/components/settings/RiyadhCutoffTester";
 import { WhatsAppDeliveryAudit } from "@/components/settings/WhatsAppDeliveryAudit";
 import { WhatsAppResendCard } from "@/components/settings/WhatsAppResendCard";
@@ -362,6 +363,9 @@ export default function Settings() {
               </div>
               <div className="mt-6">
                 <WhatsAppSummaryPreview />
+              </div>
+              <div className="mt-6">
+                <AccountingAlertsCard />
               </div>
               <div className="mt-6">
                 <RiyadhCutoffTester />
