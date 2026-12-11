@@ -39,3 +39,22 @@ describe("VAT Return translations", () => {
     expect(en.vatReturn.boxes.box1).toBe("Standard rated domestic sales (15%)");
   });
 });
+
+describe("Chart of Accounts translations", () => {
+  const coa = readFileSync(resolve(__dirname, "../../components/accounting/ChartOfAccountsManager.tsx"), "utf8");
+  const types = ["asset", "liability", "equity", "revenue", "cogs", "expense"];
+  it("has every key it uses in English and Arabic", () => {
+    const keys = [
+      ...[...coa.matchAll(/t\("(coa\.[\w.]+)"/g)].map((m) => m[1]),
+      ...types.flatMap((x) => [`coa.types.${x}`, `coa.groups.${x}`]),
+    ];
+    expect(keys.length).toBeGreaterThan(40);
+    for (const k of keys) {
+      expect(has(en, k), `en ${k}`).toBe(true);
+      expect(has(ar, k), `ar ${k}`).toBe(true);
+    }
+  });
+  it("no longer shows the English-only type labels", () => {
+    expect(coa).not.toMatch(/ACCOUNT_TYPE_LABELS|\.label\}/);
+  });
+});
