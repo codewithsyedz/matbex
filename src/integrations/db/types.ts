@@ -7417,8 +7417,6 @@ export type Database = {
           created_at: string | null
           id: string
           is_locked: boolean | null
-          lock_open_items: Json | null
-          lock_override_reason: string | null
           locked_at: string
           locked_by: string
           period_end: string
@@ -7435,8 +7433,6 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_locked?: boolean | null
-          lock_open_items?: Json | null
-          lock_override_reason?: string | null
           locked_at?: string
           locked_by: string
           period_end: string
@@ -7453,8 +7449,6 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_locked?: boolean | null
-          lock_open_items?: Json | null
-          lock_override_reason?: string | null
           locked_at?: string
           locked_by?: string
           period_end?: string
