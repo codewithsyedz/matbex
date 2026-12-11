@@ -929,7 +929,7 @@ export default function FixedAssets() {
                                 ? t("fixedAssets.noProceeds")
                                 : d.settlement_status === "pending"
                                   ? t("fixedAssets.outstanding")
-                                  : t("fixedAssets.settledBy", { method: t(`fixedAssets.settlementMethod.${d.settlement_method}`, { defaultValue: d.settlement_method }) })}
+                                  : t("fixedAssets.settledWith", { method: t(`fixedAssets.settlementMethod.${d.settlement_method}`, { defaultValue: d.settlement_method }) })}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-end">
