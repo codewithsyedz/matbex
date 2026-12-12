@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useLocation } from "react-router-dom";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
+import { DefaultRouteTitle } from "@/components/seo/DefaultRouteTitle";
 import { PageBreadcrumbs } from "./PageBreadcrumbs";
 import { NotificationReturnBanner } from "@/components/notifications/NotificationReturnBanner";
 import { CommandPalette } from "./CommandPalette";
@@ -91,6 +92,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           className={`relative flex-1 overflow-y-auto pb-20 md:pb-12 ${isMobile ? 'pt-14' : ''}`}
         >
           <NotificationReturnBanner />
+          <DefaultRouteTitle />
           <PageBreadcrumbs />
           {children}
           <BranchSwitchOverlay />

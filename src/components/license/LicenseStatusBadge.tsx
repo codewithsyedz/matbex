@@ -3,10 +3,15 @@ import { useContext } from "react";
 import { LicenseContext } from "@/contexts/LicenseContext";
 import { ShieldAlert, ShieldCheck, ShieldX, Wifi } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@/contexts/AuthContext";
 
 export function LicenseStatusBadge() {
   const { t } = useTranslation();
   const ctx = useContext(LicenseContext);
+  const { isOwner, isManager, hasRole } = useAuth();
+  // The POS device state matters to people who sell on this device (COD-30). Accountants and other
+  // office roles saw a red "Device blocked" badge they could do nothing about.
+  if (!(isOwner || isManager || hasRole("cashier"))) return null;
   if (!ctx) return null;
   const { mode, graceEndsAt } = ctx;
 

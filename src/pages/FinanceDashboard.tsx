@@ -416,9 +416,12 @@ export default function FinanceDashboard() {
             </CardHeader>
             <CardContent>
               {coaLoading || (branchKey && branchBalancesLoading) ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <Skeleton key={i} className="h-20 rounded-lg" />
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3" aria-busy="true">
+                  {ACCOUNT_TYPE_ORDER.map((type) => (
+                    <div key={type} className="rounded-lg border bg-muted/30 p-3 flex flex-col gap-1">
+                      <span className="text-xs text-muted-foreground uppercase tracking-wide">{ACCOUNT_TYPE_LABEL[type]}</span>
+                      <Skeleton className="h-7 w-24" />
+                    </div>
                   ))}
                 </div>
               ) : (
