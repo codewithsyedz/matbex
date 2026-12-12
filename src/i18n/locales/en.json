@@ -3017,7 +3017,7 @@
     },
     "dailyProfit": {
       "title": "Daily Profit",
-      "subtitle": "Financial performance breakdown",
+      "subtitle": "Operational view from POS sales and recorded costs, not the books. Booked profit is in Profit & Loss (ledger).",
       "today": "Today",
       "estimated": "Estimated",
       "statusDay": "{{label}} Day",
