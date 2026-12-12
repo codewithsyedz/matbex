@@ -22,5 +22,16 @@ export function approvalsRepository({ tx }: ServiceTx) {
            and (x.branch_id is null or public.user_can_access_branch(${userId}::uuid, x.restaurant_id, x.branch_id))`;
       return r.n;
     },
+
+    /** Display names of users who hold a role in this business (tenant or one of its restaurants). */
+    async peopleNames(tenantId: string, ids: string[]) {
+      const rows = await tx<{ id: string; name: string }[]>`
+        select p.id, p.full_name as name from public.profiles p
+         where p.id = any(${ids}::uuid[]) and coalesce(btrim(p.full_name), '') <> ''
+           and (exists (select 1 from public.user_tenant_roles utr where utr.user_id = p.id and utr.tenant_id = ${tenantId})
+             or exists (select 1 from public.user_roles ur join public.restaurants r on r.id = ur.restaurant_id
+                         where ur.user_id = p.id and r.tenant_id = ${tenantId}))`;
+      return Object.fromEntries(rows.map((r) => [r.id, r.name]));
+    },
   };
 }
