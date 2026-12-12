@@ -120,7 +120,7 @@ export const TOUR_STEPS: TourStep[] = [
     anchor: "reports",
     title: "Reports",
     description: "Run Trial Balance, P&L and finance reports.",
-    route: "/trial-balance",
+    route: "/reports/trial-balance",
     cta: "Open Reports",
     group: "Reference",
   },
