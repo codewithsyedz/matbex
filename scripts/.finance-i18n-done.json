@@ -15,6 +15,7 @@
   "src/pages/DayEndStatusMatrix.tsx",
   "src/pages/FinancialStatements.tsx",
   "src/pages/FixedAssets.tsx",
+  "src/pages/HealthChecks.tsx",
   "src/pages/Installments.tsx",
   "src/pages/PendingVatSplit.tsx",
   "src/pages/ProfitLoss.tsx",

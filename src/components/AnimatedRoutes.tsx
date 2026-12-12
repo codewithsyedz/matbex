@@ -198,6 +198,7 @@ const Chat = lazy(() => import("@/pages/Chat"));
 const AuditLogs = lazy(() => import("@/pages/AuditLogs"));
 const Accounting = lazy(() => import("@/pages/Accounting"));
 const Approvals = lazy(() => import("@/pages/Approvals"));
+const HealthChecks = lazy(() => import("@/pages/HealthChecks"));
 const FinanceDashboard = lazy(() => import("@/pages/FinanceDashboard"));
 const TrialBalance = lazy(() => import("@/pages/TrialBalance"));
 const ProfitLoss = lazy(() => import("@/pages/ProfitLoss"));
@@ -1076,6 +1077,9 @@ export function AnimatedRoutes() {
         } />
         <Route path="/accounting/approvals" element={
           <TenantRoute Component={Approvals} />
+        } />
+        <Route path="/reports/health-checks" element={
+          <TenantRoute Component={HealthChecks} />
         } />
         <Route path="/accounting" element={
           <TenantRoute Component={Accounting} />

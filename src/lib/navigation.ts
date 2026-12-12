@@ -230,19 +230,8 @@ export const NAV_GROUPS: NavGroupDef[] = [
   {
     label: "Health checks",
     items: [
-      { title: "Sale Posting Monitor", url: "/reports/sale-posting-monitor", icon: Activity, section: "Sales checks" },
-      { title: "Daily Reconciliation", url: "/reports/daily-reconciliation", icon: Activity, section: "Sales checks" },
-      { title: "Price Reconciliation", url: "/reports/price-reconciliation", icon: Scale, section: "Sales checks" },
-      { title: "Supplier AP Reconciliation", url: "/reports/supplier-ap-reconciliation", icon: Scale, featureKey: "accounting", section: "Supplier checks" },
-      { title: "Supplier AP Head Audit", url: "/reports/supplier-ap-head-audit", icon: HistoryIcon, featureKey: "accounting", section: "Supplier checks" },
-      { title: "AP Audit Trail", url: "/reports/ap-audit-trail", icon: HistoryIcon, featureKey: "accounting", section: "Supplier checks" },
-      { title: "Expense Ledger Reconciliation", url: "/reports/expense-ledger-reconciliation", icon: Scale, featureKey: "accounting", section: "Supplier checks" },
-      { title: "Invoice Ledger Reconciliation", url: "/reports/invoice-ledger-reconciliation", icon: Scale, featureKey: "accounting", section: "Supplier checks" },
-      { title: "Reversal Audit", url: "/reports/reversal-audit", icon: HistoryIcon, featureKey: "accounting", section: "Ledger checks" },
-      { title: "Posting Rule Audit", url: "/accounting/posting-rule-audit", icon: ShieldAlert, featureKey: "accounting", section: "Ledger checks" },
-      { title: "Overhead Audit", url: "/reports/overhead-audit", icon: Scale, section: "Ledger checks" },
-      { title: "Overhead Reconciliation", url: "/reports/overhead-reconciliation", icon: Scale, featureKey: "accounting", section: "Ledger checks" },
-      { title: "Installment Reconciliation", url: "/accounting/installment-reconciliation", icon: Scale, featureKey: "accounting", section: "Ledger checks" },
+      // One page with a card per reconciliation and audit (COD-28); each check page opens from its card.
+      { title: "Health checks", url: "/reports/health-checks", icon: Activity },
     ],
   },
   {
@@ -286,4 +275,17 @@ export const NAV_GROUPS: NavGroupDef[] = [
 /** Finance routes that are deliberately not in the sidebar, with the reason. */
 export const HIDDEN_FINANCE_ROUTES: Record<string, string> = {
   "/accounting/close": "Redirects to Period Close until the Close page lands (COD-17)",
+  "/reports/sale-posting-monitor": "Opened from the Health checks page (COD-28)",
+  "/reports/daily-reconciliation": "Opened from the Health checks page (COD-28)",
+  "/reports/price-reconciliation": "Opened from the Health checks page (COD-28)",
+  "/reports/supplier-ap-reconciliation": "Opened from the Health checks page (COD-28)",
+  "/reports/supplier-ap-head-audit": "Opened from the Health checks page (COD-28)",
+  "/reports/ap-audit-trail": "Opened from the Health checks page (COD-28)",
+  "/reports/expense-ledger-reconciliation": "Opened from the Health checks page (COD-28)",
+  "/reports/invoice-ledger-reconciliation": "Opened from the Health checks page (COD-28)",
+  "/reports/reversal-audit": "Opened from the Health checks page (COD-28)",
+  "/accounting/posting-rule-audit": "Opened from the Health checks page (COD-28)",
+  "/reports/overhead-audit": "Opened from the Health checks page (COD-28)",
+  "/reports/overhead-reconciliation": "Opened from the Health checks page (COD-28)",
+  "/accounting/installment-reconciliation": "Opened from the Health checks page (COD-28)",
 };
