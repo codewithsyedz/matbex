@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { HttpError } from "../../lib/errors.js";
 import { closeModuleDb, moduleSql, withTestTransaction } from "../shared/db.js";
-import { getApprovalCount } from "./approvals.service.js";
+import { getApprovalCount, getPeople } from "./approvals.service.js";
 
 type Fixture = { restaurantId: string; tenantId: string; ownerId: string; branchId: string };
 let fx: Fixture | null = null;
@@ -77,3 +77,30 @@ test("another business's restaurant is refused", async (t) => {
   if (!fx) return t.skip("no local fixture");
   await rejects(getApprovalCount({ restaurantId: randomUUID() }, as(fx.ownerId)), code("restaurant_forbidden"));
 });
+
+// COD-21: approval histories show names. A person with a role in this business is named even when
+// their profile row points at no tenant (browsers can't read that profile); outsiders are not named.
+test("people: names for users with a role here, whatever their profile's tenant; nobody else", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    await tx`select set_config('request.jwt.claims', '{}', true)`;
+    const mk = async (name: string) => {
+      const [u] = await tx<{ id: string }[]>`insert into auth.users (email) values (${`people-test-${randomUUID()}@matbex.test`}) returning id`;
+      await tx`insert into public.profiles (id, tenant_id, full_name) values (${u.id}, null, ${name})
+               on conflict (id) do update set tenant_id = null, full_name = excluded.full_name`;
+      return u.id;
+    };
+    const reviewer = await mk("Reviewer With No Profile Tenant");
+    await tx`insert into public.user_roles (user_id, restaurant_id, role) values (${reviewer}, ${fx!.restaurantId}, 'manager')`;
+    const outsider = await mk("Someone Elsewhere");
+    const ids = [fx!.ownerId, reviewer, outsider].join(",");
+    const names = await getPeople({ restaurantId: fx!.restaurantId, ids }, as(fx!.ownerId));
+    strictEqual(names[reviewer], "Reviewer With No Profile Tenant");
+    strictEqual(names[outsider], undefined);
+    // Accountants read the audit trail too; cashiers don't.
+    const accountant = await user(tx, "accountant");
+    strictEqual((await getPeople({ restaurantId: fx!.restaurantId, ids: reviewer }, as(accountant)))[reviewer], "Reviewer With No Profile Tenant");
+    await rejects(getPeople({ restaurantId: fx!.restaurantId, ids: reviewer }, as(await user(tx, "cashier"))), code("role_forbidden"));
+  });
+});
+

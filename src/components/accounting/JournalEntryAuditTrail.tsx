@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/db/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { getApprovalPeople } from "@/lib/api/approvals";
 import { useBranch } from "@/contexts/BranchContext";
 import { BranchBadge } from "@/components/branch/BranchBadge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,7 @@ const actionMeta: Record<ActionKind, { label: string; icon: typeof CheckCircle2;
 };
 
 export function JournalEntryAuditTrail() {
-  const { profile, isManager, isAccountant } = useAuth();
+  const { profile, restaurant, isManager, isAccountant } = useAuth();
   const { branches, activeBranch, activeBranchId, isAllBranches, pinnedBranchId } = useBranch();
   const tenantId = profile?.tenant_id;
   const scopedBranchId = pinnedBranchId ?? (isAllBranches ? null : activeBranchId ?? null);
@@ -98,21 +99,12 @@ export function JournalEntryAuditTrail() {
     [events]
   );
 
+  // Names come from the server: browsers can only read profiles that point at this tenant, so people
+  // with a role here but a profile elsewhere showed as a raw user ID (COD-21).
   const { data: actorNames = {} } = useQuery({
-    queryKey: ["journal-entry-audit-actors", actorIds.join(",")],
-    enabled: actorIds.length > 0,
-    queryFn: async () => {
-      const { data, error } = await db
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", actorIds);
-      if (error) throw error;
-      const map: Record<string, string> = {};
-      (data || []).forEach((p: any) => {
-        map[p.id] = p.full_name || p.id.slice(0, 8);
-      });
-      return map;
-    },
+    queryKey: ["journal-entry-audit-actors", restaurant?.id, actorIds.join(",")],
+    enabled: actorIds.length > 0 && !!restaurant?.id,
+    queryFn: () => getApprovalPeople(restaurant!.id, actorIds),
   });
 
   if (!isManager && !isAccountant) return null;
@@ -120,7 +112,7 @@ export function JournalEntryAuditTrail() {
   const branchName = (id?: string | null) =>
     id ? branches.find((b) => b.id === id)?.name ?? null : null;
   const scopeLabel = scopedBranchId ? activeBranch?.name ?? "Current branch" : "All branches";
-  const actorName = (id: string | null) => (id ? actorNames[id] ?? `${id.slice(0, 8)}…` : "System");
+  const actorName = (id: string | null) => (id ? actorNames[id] ?? "Unknown user" : "System");
 
   const filtered = actionFilter === "all" ? events : events.filter((e) => e.action === actionFilter);
 

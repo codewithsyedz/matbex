@@ -22,3 +22,23 @@ export interface ApprovalCount {
   expenses: number;
   total: number;
 }
+
+/**
+ * Names of the people in an approval history: GET /api/v1/approvals/people?restaurantId=&ids=a,b
+ * Only users who hold a role in this business (tenant or one of its restaurants) are named, whatever
+ * tenant their profile row points at; anyone else is left out and shown as "Unknown user".
+ */
+export const peopleQuery = {
+  type: "object",
+  additionalProperties: false,
+  required: ["restaurantId", "ids"],
+  properties: {
+    restaurantId: uuid,
+    ids: { type: "string", pattern: "^[0-9a-fA-F-]{36}(,[0-9a-fA-F-]{36}){0,99}$" },
+  },
+} as const;
+export interface PeopleQuery {
+  restaurantId: string;
+  ids: string;
+}
+export type People = Record<string, string>;
