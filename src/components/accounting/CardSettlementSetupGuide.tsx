@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -43,6 +44,7 @@ type StepState = "done" | "todo" | "warn";
  * account is named after the real business account, and fees have a home.
  */
 export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
+  const { t, i18n } = useTranslation();
   const { profile } = useAuth();
   const tenantId = profile?.tenant_id;
   const qc = useQueryClient();
@@ -97,10 +99,10 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
         is_active: true,
       });
       if (error) throw error;
-      toast.success(`${code} ${name} created`);
+      toast.success(t("cardSetup.toast.created", { name }));
       refresh();
     } catch (e: any) {
-      toast.error("Could not create the account", { description: e?.message ?? "Unknown error" });
+      toast.error(t("cardSetup.toast.createFailed"), { description: e?.message || t("cardSetup.toast.unknown") });
     } finally {
       setBusy(null);
     }
@@ -114,10 +116,10 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
         .update({ is_active: true })
         .eq("id", row.id);
       if (error) throw error;
-      toast.success(`${row.account_code} reactivated`);
+      toast.success(t("cardSetup.toast.reactivated", { name: row.account_name }));
       refresh();
     } catch (e: any) {
-      toast.error("Could not reactivate the account", { description: e?.message ?? "Unknown error" });
+      toast.error(t("cardSetup.toast.reactivateFailed"), { description: e?.message || t("cardSetup.toast.unknown") });
     } finally {
       setBusy(null);
     }
@@ -132,11 +134,11 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
         .update({ account_name: renameValue.trim() })
         .eq("id", renameTarget.id);
       if (error) throw error;
-      toast.success("Bank account renamed", { description: renameValue.trim() });
+      toast.success(t("cardSetup.toast.renamed"), { description: renameValue.trim() });
       setRenameTarget(null);
       refresh();
     } catch (e: any) {
-      toast.error("Could not rename the account", { description: e?.message ?? "Unknown error" });
+      toast.error(t("cardSetup.toast.renameFailed"), { description: e?.message || t("cardSetup.toast.unknown") });
     } finally {
       setBusy(null);
     }
@@ -157,9 +159,8 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
   }[] = [
     {
       key: "clearing",
-      title: "Create 1015 Card Settlements Receivable",
-      body:
-        "Card takings land here at day end instead of going straight to the bank, so the ledger shows money the acquirer still owes you.",
+      title: t("cardSetup.steps.clearing.title"),
+      body: t("cardSetup.steps.clearing.body"),
       state: clearing ? (clearing.is_active ? "done" : "warn") : "todo",
       action: !clearing ? (
         <Button
@@ -177,20 +178,17 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
           }
         >
           <Wand2 className="h-3.5 w-3.5" />
-          {busy === "clearing" ? "Creating…" : "Create account"}
+          {busy === "clearing" ? t("cardSetup.creating") : t("cardSetup.createAccount")}
         </Button>
       ) : !clearing.is_active ? (
         <Button size="sm" variant="outline" disabled={busy === "clearing"} onClick={() => activate("clearing", clearing)}>
-          Reactivate
-        </Button>
+          {t("cardSetup.reactivate")}</Button>
       ) : undefined,
     },
     {
       key: "bank",
-      title: "Point 1010 at your real business bank account",
-      body: bank
-        ? `Payouts clear into "${bank.account_name}". Rename it to the actual account (e.g. Al Rajhi – Current 1234) so statements reconcile cleanly.`
-        : "Account 1010 is missing. Add your company bank account so payouts have a destination.",
+      title: t("cardSetup.steps.bank.title"),
+      body: bank ? t("cardSetup.steps.bank.body", { name: bank.account_name }) : t("cardSetup.steps.bank.missing"),
       state: !bank ? "todo" : genericBankName ? "warn" : "done",
       action: bank ? (
         <Button
@@ -203,8 +201,7 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
           }}
         >
           <Pencil className="h-3.5 w-3.5" />
-          Rename
-        </Button>
+          {t("cardSetup.rename")}</Button>
       ) : (
         <Button
           size="sm"
@@ -215,15 +212,14 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
           }
         >
           <Wand2 className="h-3.5 w-3.5" />
-          {busy === "bank" ? "Creating…" : "Create account"}
+          {busy === "bank" ? t("cardSetup.creating") : t("cardSetup.createAccount")}
         </Button>
       ),
     },
     {
       key: "fees",
-      title: "Keep 6620 Bank Charges for acquirer fees",
-      body:
-        "The fee deducted from each payout is expensed here, so gross card revenue stays intact and margin reporting stays accurate.",
+      title: t("cardSetup.steps.fees.title"),
+      body: t("cardSetup.steps.fees.body"),
       state: fees ? (fees.is_active ? "done" : "warn") : "todo",
       action: !fees ? (
         <Button
@@ -235,34 +231,29 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
           }
         >
           <Wand2 className="h-3.5 w-3.5" />
-          {busy === "fees" ? "Creating…" : "Create account"}
+          {busy === "fees" ? t("cardSetup.creating") : t("cardSetup.createAccount")}
         </Button>
       ) : !fees.is_active ? (
         <Button size="sm" variant="outline" disabled={busy === "fees"} onClick={() => activate("fees", fees)}>
-          Reactivate
-        </Button>
+          {t("cardSetup.reactivate")}</Button>
       ) : undefined,
     },
     {
       key: "routing",
-      title: "Confirm card sales are routing to 1015",
-      body:
-        cardTakings > 0
-          ? "Day-end sales postings are debiting the clearing account — nothing more to do here."
-          : "Nothing has hit 1015 yet. It fills automatically from the next day-end sales posting that includes card payments.",
+      title: t("cardSetup.steps.routing.title"),
+      body: cardTakings > 0 ? t("cardSetup.steps.routing.done") : t("cardSetup.steps.routing.todo"),
       state: cardTakings > 0 ? "done" : "todo",
       action:
         cardTakings > 0 ? undefined : (
           <Button size="sm" variant="outline" asChild>
-            <Link to="/accounting">Open ledger</Link>
+            <Link to="/accounting">{t("cardSetup.openLedger")}</Link>
           </Button>
         ),
     },
     {
       key: "payout",
-      title: "Record the first acquirer payout",
-      body:
-        "When the bank credit arrives, record the payout so 1015 clears into your bank account and the fee is expensed.",
+      title: t("cardSetup.steps.payout.title"),
+      body: t("cardSetup.steps.payout.body"),
       state: payoutCount > 0 ? "done" : "todo",
     },
   ];
@@ -279,17 +270,16 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
               <div>
                 <CardTitle className="text-base font-medium flex items-center gap-2">
                   <Settings2 className="h-4 w-4 text-primary" />
-                  Card handling setup
-                </CardTitle>
+                  {t("cardSetup.cardHandlingSetup")}</CardTitle>
                 <CardDescription>
                   {allDone
-                    ? "Your chart of accounts is ready for card settlements."
-                    : "Finish these steps so card takings, payouts and fees post to the right accounts."}
+                    ? t("cardSetup.yourChartOfAccountsIs")
+                    : t("cardSetup.finishTheseStepsSoCard")}
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Badge variant={allDone ? "outline" : "secondary"}>
-                  {doneCount}/{steps.length} done
+                  {t("cardSetup.progress", { done: doneCount, total: steps.length })}
                 </Badge>
                 <ChevronDown className={cn("h-4 w-4 transition-transform", (open || !allDone) && "rotate-180")} />
               </div>
@@ -323,7 +313,7 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
                         <p className="text-xs text-muted-foreground mt-0.5 font-light">{s.body}</p>
                       </div>
                     </div>
-                    {s.action && <div className="sm:shrink-0 sm:pl-3">{s.action}</div>}
+                    {s.action && <div className="sm:shrink-0 sm:ps-3">{s.action}</div>}
                   </div>
                 ))
               )}
@@ -335,25 +325,23 @@ export function CardSettlementSetupGuide({ cardTakings, payoutCount }: Props) {
       <Dialog open={!!renameTarget} onOpenChange={(o) => !o && setRenameTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename bank account 1010</DialogTitle>
+            <DialogTitle>{t("cardSetup.renameBankAccount1010")}</DialogTitle>
             <DialogDescription>
-              Use the real account name so payouts and bank statements match line for line.
-            </DialogDescription>
+              {t("cardSetup.useTheRealAccountName")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label>Account name</Label>
+            <Label>{t("cardSetup.accountName")}</Label>
             <Input
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              placeholder="e.g. Al Rajhi Bank – Current 1234"
+              placeholder={t("cardSetup.eGAlRajhiBank")}
             />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenameTarget(null)}>
-              Cancel
-            </Button>
+              {t("cardSetup.cancel")}</Button>
             <Button onClick={saveRename} disabled={!renameValue.trim() || busy === "rename"}>
-              {busy === "rename" ? "Saving…" : "Save name"}
+              {busy === "rename" ? t("cardSetup.saving") : t("cardSetup.saveName")}
             </Button>
           </DialogFooter>
         </DialogContent>

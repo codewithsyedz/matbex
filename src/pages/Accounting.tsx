@@ -98,7 +98,7 @@ export default function Accounting() {
             </TabsTrigger>
             <TabsTrigger value="posting-center" className="gap-2">
               <Zap className="h-4 w-4" />
-              Posting Center
+              {t("app.accounting.tabs.postingCenter")}
             </TabsTrigger>
           </TabsList>
 

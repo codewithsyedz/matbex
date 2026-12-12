@@ -194,7 +194,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
     items: [
       { title: "Day-End Status", url: "/reports/day-end-status", icon: CalendarCheck, featureKey: "accounting" },
       { title: "Bank Reconciliation", url: "/accounting/bank-reconciliation", icon: Landmark, featureKey: "accounting" },
-      { title: "Card Settlement Clearing", url: "/accounting/card-settlement-clearing", icon: CreditCard, featureKey: "accounting" },
+      { title: "Card payouts", url: "/accounting/card-settlement-clearing", icon: CreditCard, featureKey: "accounting" },
       { title: "Daily Overhead Closing", url: "/accounting/daily-overhead", icon: Lock, featureKey: "accounting" },
       { title: "VAT Return", url: "/reports/vat-return", icon: Percent },
     ],
@@ -234,7 +234,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
       { title: "Daily Reconciliation", url: "/reports/daily-reconciliation", icon: Activity, section: "Sales checks" },
       { title: "Price Reconciliation", url: "/reports/price-reconciliation", icon: Scale, section: "Sales checks" },
       { title: "Supplier AP Reconciliation", url: "/reports/supplier-ap-reconciliation", icon: Scale, featureKey: "accounting", section: "Supplier checks" },
-      { title: "Supplier AP Head Audit", url: "/reports/supplier-ap-head-audit", icon: HistoryIcon, featureKey: "accounting", section: "Supplier checks" },
+      { title: "Supplier balance checks", url: "/reports/supplier-ap-head-audit", icon: HistoryIcon, featureKey: "accounting", section: "Supplier checks" },
       { title: "AP Audit Trail", url: "/reports/ap-audit-trail", icon: HistoryIcon, featureKey: "accounting", section: "Supplier checks" },
       { title: "Expense Ledger Reconciliation", url: "/reports/expense-ledger-reconciliation", icon: Scale, featureKey: "accounting", section: "Supplier checks" },
       { title: "Invoice Ledger Reconciliation", url: "/reports/invoice-ledger-reconciliation", icon: Scale, featureKey: "accounting", section: "Supplier checks" },

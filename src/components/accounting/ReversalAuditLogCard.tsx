@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { referenceTypeLabel } from "@/lib/referenceTypes";
 import { db } from "@/integrations/db/client";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,7 +81,7 @@ export function ReversalAuditLogCard({ reversalTransactionIds, enabled = true }:
               <p className="text-muted-foreground">
                 Linked original line <span className="font-mono">{short(o.original_transaction_id)}</span>{" "}
                 ({o.original_side ?? "—"} {money(Number(o.original_debit || o.original_credit || 0))}
-                {o.original_reference_type ? ` · ${o.original_reference_type}` : ""}) → reversal line{" "}
+                {o.original_reference_type ? ` · ${referenceTypeLabel(o.original_reference_type)}` : ""}) → reversal line{" "}
                 <span className="font-mono">{short(n.reversal_transaction_id)}</span> ({n.reversal_side ?? "—"}{" "}
                 {money(Number(n.mirror_amount || 0))}).
               </p>

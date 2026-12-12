@@ -384,6 +384,7 @@ export default function VatReturn() {
             <p className="text-sm text-muted-foreground mt-1">
               {periodCode} · {periodLabel} · {t("vatReturn.basis")}
             </p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t("vatReturn.basisHelp")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2 me-2">

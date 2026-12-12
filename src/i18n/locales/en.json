@@ -1501,8 +1501,9 @@
         "chartOfAccounts": "Chart of Accounts",
         "ledger": "Transaction Ledger",
         "periodClose": "Period Close",
-        "mappingAudit": "Mapping Audit",
-        "drilldown": "Account Drill-Down"
+        "mappingAudit": "Accounts not set up",
+        "drilldown": "Account Drill-Down",
+        "postingCenter": "Unposted transactions"
       },
       "locked": {
         "title": "Accounting",
@@ -3194,7 +3195,8 @@
       "closeDialogTitle": "Close this period?",
       "closeDialogDescription": "{{period}} will be locked. No journal entries, expenses, or sales can be posted into these dates until the period is unlocked.",
       "closeDialogWarning": "The trial balance is out of balance by {{difference}}. Closing now will freeze that difference.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "help": "Every account's total debits and credits for the period. If the two totals differ, something was posted out of balance."
     },
     "balanceSheet": {
       "title": "Balance Sheet",
@@ -3228,7 +3230,8 @@
         "assets": "Assets",
         "liabilities": "Liabilities",
         "equity": "Equity"
-      }
+      },
+      "help": "What the business owns (assets), owes (liabilities) and the owners' share (equity) on this date. Assets always equal liabilities plus equity."
     },
     "financialStatements": {
       "title": "Financial Statements",
@@ -3802,7 +3805,6 @@
     "Supplier AP Reconciliation": "Supplier AP Reconciliation",
     "Expense Ledger Reconciliation": "Expense Ledger Reconciliation",
     "Invoice Ledger Reconciliation": "Invoice Ledger Reconciliation",
-    "Supplier AP Head Audit": "Supplier AP Head Audit",
     "Asset Depreciation": "Asset Depreciation",
     "Card Sales by Branch": "Card Sales by Branch",
     "Branch Ledger": "Branch Ledger",
@@ -3812,7 +3814,6 @@
     "Projects": "Projects",
     "Installment Reconciliation": "Installment Reconciliation",
     "BNPL Reporting": "BNPL Reporting",
-    "Card Settlement Clearing": "Card Settlement Clearing",
     "CoA Migration": "CoA Migration",
     "Posting Rule Audit": "Posting Rule Audit",
     "Daily Overhead Closing": "Daily Overhead Closing",
@@ -3856,7 +3857,9 @@
     "Bank & cards": "Bank & cards",
     "Installments": "Installments",
     "Setup & audit": "Setup & audit",
-    "Delivery Apps": "Delivery Apps"
+    "Delivery Apps": "Delivery Apps",
+    "Card payouts": "Card payouts",
+    "Supplier balance checks": "Supplier balance checks"
   },
   "command": {
     "placeholder": "Type a command or search…",
@@ -4510,7 +4513,8 @@
       "box9_1": "Imports subject to VAT accounted for through reverse charge mechanism (5%)",
       "box10": "Zero rated purchases",
       "box11": "Exempt purchases"
-    }
+    },
+    "basisHelp": "Accrual basis: VAT counts when a sale or a tax invoice is booked, not when the money is paid or received."
   },
   "coa": {
     "title": "Chart of Accounts",
@@ -5339,5 +5343,130 @@
       "failed": "Export failed"
     },
     "download": "Download"
+  },
+  "cardPayouts": {
+    "cardSettlementClearing": "Card payouts",
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "exportCsv": "Export CSV",
+    "recordPayout": "Record payout",
+    "oldestInTransit": "Oldest in transit",
+    "nothingOutstanding": "Nothing outstanding",
+    "recordedPayouts": "Recorded payouts",
+    "eachPayoutPostsDrBank": "Each payout books the net amount to your bank and the provider's fee as a bank charge, and clears the card money owed to you (gross).",
+    "depositDate": "Deposit date",
+    "covers": "Covers",
+    "reference": "Reference",
+    "postedAt": "Posted at",
+    "gross": "Gross",
+    "fee": "Fee",
+    "netToBank": "Net to bank",
+    "status": "Status",
+    "reversed": "Reversed",
+    "posted": "Posted",
+    "reverse": "Reverse",
+    "recordAcquirerPayout": "Record acquirer payout",
+    "enterTheGrossCardTakings": "Enter the gross card takings being settled and the fee the acquirer deducted.",
+    "bankAccount": "Bank account",
+    "n1010BankAccountPrimary": "Primary bank account",
+    "coversSalesFrom": "Covers sales from",
+    "coversSalesTo": "Covers sales to",
+    "grossCardAmount": "Gross card amount",
+    "acquirerFee": "Acquirer fee",
+    "bankReference": "Bank reference",
+    "payoutStatementReference": "Payout / statement reference",
+    "notes": "Notes",
+    "ledgerPreview": "Ledger preview",
+    "feeCannotExceedTheGross": "Fee cannot exceed the gross amount.",
+    "cancel": "Cancel",
+    "posting": "Posting…",
+    "postDeposit": "Post deposit",
+    "reverseThisPayout": "Reverse this payout",
+    "aMirroredJournalEntryIs": "A mirrored journal entry is posted — the original stays in the ledger for audit.",
+    "reason": "Reason",
+    "eGPayoutAmountCorrected": "e.g. Payout amount corrected by the acquirer",
+    "reversing": "Reversing…",
+    "postReversal": "Post reversal",
+    "intro": "Card takings are booked at day end as money the card provider owes you. They reach your bank account only when you record the provider's payout here.",
+    "settle": "Settle {{amount}}",
+    "accountMissing": "The account for card money owed to you is missing, so payouts can't be recorded yet. Use the setup steps above to create it.",
+    "noPayouts": "No payouts recorded yet for {{scope}}.",
+    "autoReference": "Leave blank to use {{reference}}.",
+    "previewBank": "DR Bank — {{amount}}",
+    "previewFee": "DR Bank charges — {{amount}}",
+    "previewOwed": "CR Card money owed to you — {{amount}}",
+    "postedAs": "Posted as {{reference}} on {{date}}, stamped with the time it was recorded.",
+    "toast": {
+      "posted": "Payout posted",
+      "postedDetail": "{{reference}}: {{net}} to the bank, {{gross}} of card money cleared.",
+      "postFailed": "Could not post the payout",
+      "unknown": "Unknown error",
+      "reversalBlocked": "Reversal blocked",
+      "reversed": "Payout reversed",
+      "reversedDetail": "A mirrored journal entry was posted.",
+      "reverseFailed": "Could not reverse the payout"
+    },
+    "daysShort_one": "{{count}} day",
+    "daysShort_other": "{{count}} days",
+    "since": "Since {{date}}",
+    "kpi": {
+      "booked": "Card takings booked",
+      "bookedHint": "From card sales at day end",
+      "settled": "Paid out to bank",
+      "settledHint": "Recorded payouts",
+      "awaiting": "Awaiting payout",
+      "awaitingHint": "Still owed by the card provider"
+    }
+  },
+  "cardSetup": {
+    "creating": "Creating…",
+    "createAccount": "Create account",
+    "reactivate": "Reactivate",
+    "rename": "Rename",
+    "openLedger": "Open ledger",
+    "cardHandlingSetup": "Card handling setup",
+    "yourChartOfAccountsIs": "Your chart of accounts is ready for card settlements.",
+    "finishTheseStepsSoCard": "Finish these steps so card takings, payouts and fees post to the right accounts.",
+    "renameBankAccount1010": "Rename your business bank account",
+    "useTheRealAccountName": "Use the real account name so payouts and bank statements match line for line.",
+    "accountName": "Account name",
+    "eGAlRajhiBank": "e.g. Al Rajhi Bank – Current 1234",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "saveName": "Save name",
+    "progress": "{{done}}/{{total}} done",
+    "toast": {
+      "created": "{{name}} created",
+      "createFailed": "Could not create the account",
+      "unknown": "Unknown error",
+      "reactivated": "{{name}} reactivated",
+      "reactivateFailed": "Could not reactivate the account",
+      "renamed": "Bank account renamed",
+      "renameFailed": "Could not rename the account"
+    },
+    "steps": {
+      "clearing": {
+        "title": "Add an account for card money owed to you",
+        "body": "Card takings are booked here at day end instead of going straight to the bank, so the books show what the card provider still owes you."
+      },
+      "bank": {
+        "title": "Name your business bank account",
+        "body": "Payouts go into “{{name}}”. Rename it to the real account (e.g. Al Rajhi – Current 1234) so bank statements match line for line.",
+        "missing": "Your business bank account is missing. Add it so payouts have somewhere to go."
+      },
+      "fees": {
+        "title": "Keep a bank charges account for card fees",
+        "body": "The fee taken from each payout is booked as a bank charge, so card sales stay at their full amount and margins stay accurate."
+      },
+      "routing": {
+        "title": "Check that card sales are booked as money owed",
+        "done": "Day-end sales are booking card takings as money owed to you. Nothing more to do here.",
+        "todo": "No card takings booked yet. They appear with the next day-end that includes card payments."
+      },
+      "payout": {
+        "title": "Record the first card payout",
+        "body": "When the money reaches your bank, record the payout: the amount owed clears into your bank account and the fee is booked."
+      }
+    }
   }
 }

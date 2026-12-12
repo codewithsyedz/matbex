@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { referenceTypeLabel } from "@/lib/referenceTypes";
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/integrations/db/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -226,7 +227,7 @@ export function JournalEntryAuditTrail() {
                         <div className="text-xs text-muted-foreground">
                           {e.batchDate} · {e.reference || "no reference"} ·{" "}
                           <Badge variant="outline" className="h-4 px-1 text-[10px] align-middle">
-                            {e.entryType}
+                            {referenceTypeLabel(e.entryType)}
                           </Badge>
                           {e.reason ? ` · ${e.reason}` : ""}
                         </div>
