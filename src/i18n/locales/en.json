@@ -5339,5 +5339,85 @@
       "failed": "Export failed"
     },
     "download": "Download"
+  },
+  "healthChecks": {
+    "title": "Health checks",
+    "subtitle": "One card per reconciliation and audit. Open a card to see the details.",
+    "loading": "Loading checks…",
+    "loadError": "Could not load the health checks",
+    "retry": "Retry",
+    "open": "Open",
+    "log": "Log",
+    "notCounted": "Open to run the check",
+    "summary_one": "{{count}} check needs attention",
+    "summary_other": "{{count}} checks need attention",
+    "window": {
+      "all": "all dates",
+      "days30": "last 30 days",
+      "month": "this month"
+    },
+    "items": {
+      "sale_posting": {
+        "name": "Sale posting",
+        "hint": "Sales days that failed to post or are still waiting"
+      },
+      "daily_reconciliation": {
+        "name": "Daily reconciliation",
+        "hint": "Days where POS, cashier and ledger totals disagree"
+      },
+      "price_reconciliation": {
+        "name": "Price reconciliation",
+        "hint": "Sale lines priced away from the menu"
+      },
+      "expense_ledger": {
+        "name": "Expense ledger reconciliation",
+        "hint": "Approved expenses not in the ledger"
+      },
+      "ledger_mapping": {
+        "name": "Ledger mapping",
+        "hint": "Expenses not posted to an account"
+      },
+      "overhead_reconciliation": {
+        "name": "Overhead reconciliation",
+        "hint": "Overhead closings not posted this month"
+      },
+      "supplier_ap_reconciliation": {
+        "name": "Supplier AP reconciliation",
+        "hint": "Supplier balances against the payables account"
+      },
+      "invoice_ledger": {
+        "name": "Invoice ledger reconciliation",
+        "hint": "Supplier invoices against their ledger postings"
+      },
+      "installment_reconciliation": {
+        "name": "Installment reconciliation",
+        "hint": "Installment payments against the ledger"
+      },
+      "posting_rule_audit": {
+        "name": "Posting rule audit",
+        "hint": "Postings that break the account rules"
+      },
+      "overhead_audit": {
+        "name": "Overhead audit",
+        "hint": "Overhead items and their payments"
+      },
+      "vat_audit": {
+        "name": "VAT audit",
+        "hint": "Sales whose VAT doesn't add up"
+      },
+      "supplier_ap_head_audit": {
+        "name": "Supplier balance checks",
+        "hint": "Changes to supplier payable accounts"
+      },
+      "ap_audit_trail": {
+        "name": "AP audit trail",
+        "hint": "Postings, settlements and reversals on payables"
+      },
+      "reversal_audit": {
+        "name": "Reversal audit",
+        "hint": "Voids, reversals and reopened days"
+      }
+    },
+    "seoTitle": "Health checks | Matbex"
   }
 }
