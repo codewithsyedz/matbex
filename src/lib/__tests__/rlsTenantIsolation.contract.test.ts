@@ -52,6 +52,7 @@ const TENANT_PRIVATE_TABLES = [
   "sales_day_missing_alerts",
   "credit_reminder_settings",
   "accountant_alert_settings",
+  "partner_api_keys",
   "journal_entries",
   "ledger_entry_counters",
   "ledger_integrity_violations",
