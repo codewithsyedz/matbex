@@ -72,7 +72,7 @@ describe("buildCrumbs", () => {
     expect(trail("/accounting/card-settlement-clearing")).toEqual([
       "Dashboard",
       "Close the month",
-      "Card Settlement Clearing",
+      "Card payouts",
     ]);
   });
 

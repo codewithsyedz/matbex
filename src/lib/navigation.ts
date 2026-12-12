@@ -194,7 +194,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
     items: [
       { title: "Day-End Status", url: "/reports/day-end-status", icon: CalendarCheck, featureKey: "accounting" },
       { title: "Bank Reconciliation", url: "/accounting/bank-reconciliation", icon: Landmark, featureKey: "accounting" },
-      { title: "Card Settlement Clearing", url: "/accounting/card-settlement-clearing", icon: CreditCard, featureKey: "accounting" },
+      { title: "Card payouts", url: "/accounting/card-settlement-clearing", icon: CreditCard, featureKey: "accounting" },
       { title: "Daily Overhead Closing", url: "/accounting/daily-overhead", icon: Lock, featureKey: "accounting" },
       { title: "VAT Return", url: "/reports/vat-return", icon: Percent },
     ],

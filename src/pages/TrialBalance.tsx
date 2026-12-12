@@ -393,6 +393,7 @@ export default function TrialBalance() {
             <p className="text-sm text-muted-foreground mt-1">
               {t("app.trialBalance.period", { period: periodLabel })}
             </p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t("app.trialBalance.help")}</p>
           </div>
           <div className="data-panel flex flex-col items-stretch gap-2 p-2 sm:flex-row sm:flex-wrap sm:items-center md:justify-end">
             <BranchDateRangeFilter

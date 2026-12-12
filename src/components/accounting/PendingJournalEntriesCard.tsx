@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { referenceTypeLabel } from "@/lib/referenceTypes";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { db } from "@/integrations/db/client";
@@ -483,7 +484,7 @@ function PendingJournalEntriesCardInner() {
                     <SelectItem value="all">All types</SelectItem>
                     {typeOptions.map((t) => (
                       <SelectItem key={t} value={t}>
-                        {t}
+                        {referenceTypeLabel(t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -618,7 +619,7 @@ function PendingJournalEntriesCardInner() {
                       {b.reference_number || "-"}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{b.entry_type}</Badge>
+                      <Badge variant="outline">{referenceTypeLabel(b.entry_type)}</Badge>
                     </TableCell>
                     <TableCell className="text-right space-x-2">
                       <Button size="sm" variant="outline" onClick={() => setReviewing(b)}>
@@ -714,7 +715,7 @@ function PendingJournalEntriesCardInner() {
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <span className="text-muted-foreground">Type: </span>
-                  <Badge variant="outline">{reviewing.entry_type}</Badge>
+                  <Badge variant="outline">{referenceTypeLabel(reviewing.entry_type)}</Badge>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Reference: </span>
@@ -883,7 +884,7 @@ function PendingJournalEntriesCardInner() {
                       )}
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground font-mono">
                         <span>{r.transaction_date}</span>
-                        {r.reference_type && <span>ref: {r.reference_type}</span>}
+                        {r.reference_type && <span>{referenceTypeLabel(r.reference_type)}</span>}
                         {r.reference_id && <span>#{String(r.reference_id).slice(0, 8)}…</span>}
                         <span>line {String(r.id).slice(0, 8)}…</span>
                         {branchName(r.branch_id) && <span>{branchName(r.branch_id)}</span>}

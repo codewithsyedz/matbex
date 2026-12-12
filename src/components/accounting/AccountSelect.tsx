@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
+import { accountDisplayName, useShowAccountCodes } from "@/hooks/useShowAccountCodes";
 import {
   ACCOUNT_TYPE_LABELS,
   useChartOfAccounts,
@@ -72,6 +74,7 @@ export function AccountSelect({
 }: AccountSelectProps) {
   const { accounts: all } = useChartOfAccounts();
   const [open, setOpen] = useState(false);
+  const [showCodes, setShowCodes] = useShowAccountCodes();
 
   const list = useMemo(
     () => (accounts ?? all).filter((a) => a.is_active),
@@ -93,7 +96,7 @@ export function AccountSelect({
           >
             <span className={cn("truncate", !selected && "text-muted-foreground")}>
               {selected
-                ? `${selected.account_code} — ${selected.account_name}`
+                ? accountDisplayName(selected.account_code, selected.account_name, showCodes)
                 : placeholder}
             </span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -127,8 +130,8 @@ export function AccountSelect({
                     />
                     <div className="min-w-0 space-y-1">
                       <p className="truncate text-sm">
-                        <span className="font-medium tabular-nums">{account.account_code}</span>{" "}
-                        — {account.account_name}
+                        {showCodes && <><span className="font-medium tabular-nums">{account.account_code}</span>{" — "}</>}
+                        {account.account_name}
                       </p>
                       <AccountBadges account={account} />
                       {(account.help_text || account.description) && (
@@ -141,6 +144,10 @@ export function AccountSelect({
                 ))}
               </CommandGroup>
             </CommandList>
+            <label className="flex items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+              Show account codes
+              <Switch checked={showCodes} onCheckedChange={setShowCodes} aria-label="Show account codes" />
+            </label>
           </Command>
         </PopoverContent>
       </Popover>

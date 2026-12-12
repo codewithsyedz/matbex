@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { Banknote, CreditCard, Download, RotateCcw, Timer, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ import { MoyasarPayoutsPanel, type MoyasarPayout } from "@/components/accounting
 import { CardSettlementSetupGuide } from "@/components/accounting/CardSettlementSetupGuide";
 
 export default function CardSettlementClearing() {
+  const { t } = useTranslation();
   const { tenant } = useAuth();
   const { branches, activeBranchId, pinnedBranchId } = useBranch();
   const { format: fmt } = useCurrency();
@@ -148,20 +150,20 @@ export default function CardSettlementClearing() {
         periodFrom: periodFrom || null,
         periodTo: periodTo || null,
       });
-      toast.success("Deposit posted", {
-        description: `${effectiveReference} — DR bank ${fmt(netNum)} / CR 1015 ${fmt(grossNum)}.`,
+      toast.success(t("cardPayouts.toast.posted"), {
+        description: t("cardPayouts.toast.postedDetail", { reference: effectiveReference, net: fmt(netNum), gross: fmt(grossNum) }),
       });
       setDepositOpen(false);
       resetForm();
     } catch (e: any) {
-      toast.error("Could not post deposit", { description: e?.message ?? "Unknown error" });
+      toast.error(t("cardPayouts.toast.postFailed"), { description: e?.message || t("cardPayouts.toast.unknown") });
     }
   };
 
   const handleReverse = async () => {
     if (!reverseId) return;
     if (reverseStatus && !reverseStatus.allowed) {
-      toast.error(reverseStatus.title ?? "Reversal blocked", {
+      toast.error(reverseStatus.title ?? t("cardPayouts.toast.reversalBlocked"), {
         description: formatReversalBlockToast(reverseStatus),
       });
       return;
@@ -169,7 +171,7 @@ export default function CardSettlementClearing() {
     try {
       setReverseError(null);
       await reverseDeposit.mutateAsync({ depositId: reverseId, reason: reverseReason });
-      toast.success("Deposit reversed", { description: "A mirrored journal entry was posted." });
+      toast.success(t("cardPayouts.toast.reversed"), { description: t("cardPayouts.toast.reversedDetail") });
       setReverseId(null);
       setReverseReason("");
     } catch (e: any) {
@@ -179,7 +181,7 @@ export default function CardSettlementClearing() {
         toast.error(parsed.title, { description: formatReversalLinkageToast(parsed) });
         return;
       }
-      toast.error("Could not reverse deposit", { description: e?.message ?? "Unknown error" });
+      toast.error(t("cardPayouts.toast.reverseFailed"), { description: e?.message || t("cardPayouts.toast.unknown") });
     }
   };
 
@@ -222,20 +224,18 @@ export default function CardSettlementClearing() {
       <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between min-h-[56px]">
           <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
             <CreditCard className="h-7 w-7 text-primary" />
-            Card Settlement Clearing
-          </h1>
+            {t("cardPayouts.cardSettlementClearing")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Card takings post to <span className="font-medium">1015 Card Settlements Receivable</span> at day end and
-            only move to your bank account when the acquirer payout is recorded here.
+            {t("cardPayouts.intro")}
           </p>
         </div>
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           <Select value={branchId} onValueChange={setBranchId}>
             <SelectTrigger className="h-9 w-full sm:w-[200px]">
-              <SelectValue placeholder="Branch" />
+              <SelectValue placeholder={t("cardPayouts.branch")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All branches</SelectItem>
+              <SelectItem value="all">{t("cardPayouts.allBranches")}</SelectItem>
               {branches.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.name}
@@ -245,18 +245,16 @@ export default function CardSettlementClearing() {
           </Select>
           <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={handleExportCsv}>
             <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </Button>
+            {t("cardPayouts.exportCsv")}</Button>
           {balance.outstanding > 0.005 && (
             <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={openSettleFull}>
               <Wallet className="h-3.5 w-3.5" />
-              Settle {fmt(balance.outstanding)}
+              {t("cardPayouts.settle", { amount: fmt(balance.outstanding) })}
             </Button>
           )}
           <Button size="sm" className="h-9 gap-1.5" onClick={() => setDepositOpen(true)}>
             <Banknote className="h-3.5 w-3.5" />
-            Record payout
-          </Button>
+            {t("cardPayouts.recordPayout")}</Button>
         </div>
       </header>
 
@@ -268,17 +266,16 @@ export default function CardSettlementClearing() {
       {!isLoading && !clearingAccount && (
         <Alert variant="destructive">
           <AlertDescription>
-            Account <strong>1015 Card Settlements Receivable</strong> is missing, so payouts cannot be recorded yet.
-            Use the setup steps above to create it.
+            {t("cardPayouts.accountMissing")}
           </AlertDescription>
         </Alert>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Card takings booked", value: balance.cardTakings, icon: CreditCard, hint: "Debits to 1015" },
-          { label: "Settled to bank", value: balance.settled, icon: Wallet, hint: "Credits to 1015" },
-          { label: "Awaiting payout", value: balance.outstanding, icon: Timer, hint: "Open clearing balance" },
+          { label: t("cardPayouts.kpi.booked"), value: balance.cardTakings, icon: CreditCard, hint: t("cardPayouts.kpi.bookedHint") },
+          { label: t("cardPayouts.kpi.settled"), value: balance.settled, icon: Wallet, hint: t("cardPayouts.kpi.settledHint") },
+          { label: t("cardPayouts.kpi.awaiting"), value: balance.outstanding, icon: Timer, hint: t("cardPayouts.kpi.awaitingHint") },
         ].map((k) => (
           <Card key={k.label}>
             <CardHeader className="pb-3">
@@ -301,17 +298,16 @@ export default function CardSettlementClearing() {
           <CardHeader className="pb-3">
             <CardDescription className="flex items-center gap-1.5">
               <Timer className="h-3.5 w-3.5" />
-              Oldest in transit
-            </CardDescription>
+              {t("cardPayouts.oldestInTransit")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-semibold tabular-nums">
-              {balance.outstanding > 0.005 ? `${daysInTransit}d` : "—"}
+              {balance.outstanding > 0.005 ? t("cardPayouts.daysShort", { count: daysInTransit }) : "—"}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {balance.oldestTakingDate && balance.outstanding > 0.005
-                ? `Since ${balance.oldestTakingDate}`
-                : "Nothing outstanding"}
+                ? t("cardPayouts.since", { date: balance.oldestTakingDate })
+                : t("cardPayouts.nothingOutstanding")}
             </p>
           </CardContent>
         </Card>
@@ -321,10 +317,9 @@ export default function CardSettlementClearing() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-medium">Recorded payouts</CardTitle>
+          <CardTitle className="text-base font-medium">{t("cardPayouts.recordedPayouts")}</CardTitle>
           <CardDescription>
-            Each payout posts DR bank (net) + DR 6620 Bank Charges (fee) / CR 1015 (gross).
-          </CardDescription>
+            {t("cardPayouts.eachPayoutPostsDrBank")}</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
@@ -335,21 +330,21 @@ export default function CardSettlementClearing() {
             </div>
           ) : deposits.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
-              No payouts recorded yet for {branchScopeLabel}.
+              {t("cardPayouts.noPayouts", { scope: branchScopeLabel })}
             </p>
           ) : (
             <ScrollArea className="max-h-[520px]">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Deposit date</TableHead>
-                    <TableHead>Covers</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Posted at</TableHead>
-                    <TableHead className="text-right">Gross</TableHead>
-                    <TableHead className="text-right">Fee</TableHead>
-                    <TableHead className="text-right">Net to bank</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t("cardPayouts.depositDate")}</TableHead>
+                    <TableHead>{t("cardPayouts.covers")}</TableHead>
+                    <TableHead>{t("cardPayouts.reference")}</TableHead>
+                    <TableHead>{t("cardPayouts.postedAt")}</TableHead>
+                    <TableHead className="text-end">{t("cardPayouts.gross")}</TableHead>
+                    <TableHead className="text-end">{t("cardPayouts.fee")}</TableHead>
+                    <TableHead className="text-end">{t("cardPayouts.netToBank")}</TableHead>
+                    <TableHead>{t("cardPayouts.status")}</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -364,19 +359,19 @@ export default function CardSettlementClearing() {
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {d.created_at ? format(new Date(d.created_at), "yyyy-MM-dd HH:mm") : "—"}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(Number(d.gross_amount))}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(Number(d.fee_amount))}</TableCell>
-                      <TableCell className="text-right tabular-nums font-medium">
+                      <TableCell className="text-end tabular-nums">{fmt(Number(d.gross_amount))}</TableCell>
+                      <TableCell className="text-end tabular-nums">{fmt(Number(d.fee_amount))}</TableCell>
+                      <TableCell className="text-end tabular-nums font-medium">
                         {fmt(Number(d.net_amount))}
                       </TableCell>
                       <TableCell>
                         {d.is_reversed ? (
-                          <Badge variant="secondary">Reversed</Badge>
+                          <Badge variant="secondary">{t("cardPayouts.reversed")}</Badge>
                         ) : (
-                          <Badge variant="outline">Posted</Badge>
+                          <Badge variant="outline">{t("cardPayouts.posted")}</Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         {!d.is_reversed && (
                           <Button
                             variant="ghost"
@@ -385,8 +380,7 @@ export default function CardSettlementClearing() {
                             onClick={() => setReverseId(d.id)}
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
-                            Reverse
-                          </Button>
+                            {t("cardPayouts.reverse")}</Button>
                         )}
                       </TableCell>
                     </TableRow>
@@ -402,23 +396,22 @@ export default function CardSettlementClearing() {
       <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Record acquirer payout</DialogTitle>
+            <DialogTitle>{t("cardPayouts.recordAcquirerPayout")}</DialogTitle>
             <DialogDescription>
-              Enter the gross card takings being settled and the fee the acquirer deducted.
-            </DialogDescription>
+              {t("cardPayouts.enterTheGrossCardTakings")}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>Deposit date</Label>
+                <Label>{t("cardPayouts.depositDate")}</Label>
                 <Input type="date" value={depositDate} onChange={(e) => setDepositDate(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Bank account</Label>
+                <Label>{t("cardPayouts.bankAccount")}</Label>
                 <Select value={bankAccountId} onValueChange={setBankAccountId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="1010 Bank Account – Primary" />
+                    <SelectValue placeholder={t("cardPayouts.n1010BankAccountPrimary")} />
                   </SelectTrigger>
                   <SelectContent>
                     {bankAccounts.map((a) => (
@@ -433,18 +426,18 @@ export default function CardSettlementClearing() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>Covers sales from</Label>
+                <Label>{t("cardPayouts.coversSalesFrom")}</Label>
                 <Input type="date" value={periodFrom} onChange={(e) => setPeriodFrom(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Covers sales to</Label>
+                <Label>{t("cardPayouts.coversSalesTo")}</Label>
                 <Input type="date" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>Gross card amount</Label>
+                <Label>{t("cardPayouts.grossCardAmount")}</Label>
                 <Input
                   type="number"
                   inputMode="decimal"
@@ -454,7 +447,7 @@ export default function CardSettlementClearing() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Acquirer fee</Label>
+                <Label>{t("cardPayouts.acquirerFee")}</Label>
                 <Input
                   type="number"
                   inputMode="decimal"
@@ -466,43 +459,41 @@ export default function CardSettlementClearing() {
             </div>
 
             <div className="space-y-2">
-              <Label>Bank reference</Label>
+              <Label>{t("cardPayouts.bankReference")}</Label>
               <Input
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                placeholder="Payout / statement reference"
+                placeholder={t("cardPayouts.payoutStatementReference")}
               />
               <p className="text-xs text-muted-foreground">
-                Leave blank to auto-generate <span className="font-mono">{autoReference}</span>.
+                {t("cardPayouts.autoReference", { reference: autoReference })}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label>Notes</Label>
+              <Label>{t("cardPayouts.notes")}</Label>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-[70px]" />
             </div>
 
             <div className="rounded-lg border p-3 text-sm space-y-1">
-              <p className="font-medium">Ledger preview</p>
-              <p className="text-muted-foreground">DR Bank — {fmt(netNum)}</p>
-              {feeNum > 0 && <p className="text-muted-foreground">DR 6620 Bank Charges — {fmt(feeNum)}</p>}
-              <p className="text-muted-foreground">CR 1015 Card Settlements Receivable — {fmt(grossNum)}</p>
+              <p className="font-medium">{t("cardPayouts.ledgerPreview")}</p>
+              <p className="text-muted-foreground">{t("cardPayouts.previewBank", { amount: fmt(netNum) })}</p>
+              {feeNum > 0 && <p className="text-muted-foreground">{t("cardPayouts.previewFee", { amount: fmt(feeNum) })}</p>}
+              <p className="text-muted-foreground">{t("cardPayouts.previewOwed", { amount: fmt(grossNum) })}</p>
               <p className="text-xs text-muted-foreground pt-1 border-t mt-2">
-                Posted as <span className="font-mono">{effectiveReference}</span> on {depositDate}, stamped with the
-                time it was recorded.
+                {t("cardPayouts.postedAs", { reference: effectiveReference, date: depositDate })}
               </p>
               {feeNum > grossNum && (
-                <p className="text-destructive">Fee cannot exceed the gross amount.</p>
+                <p className="text-destructive">{t("cardPayouts.feeCannotExceedTheGross")}</p>
               )}
             </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDepositOpen(false)}>
-              Cancel
-            </Button>
+              {t("cardPayouts.cancel")}</Button>
             <Button onClick={handlePost} disabled={!canPost || postDeposit.isPending}>
-              {postDeposit.isPending ? "Posting…" : "Post deposit"}
+              {postDeposit.isPending ? t("cardPayouts.posting") : t("cardPayouts.postDeposit")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -520,17 +511,16 @@ export default function CardSettlementClearing() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reverse this payout</DialogTitle>
+            <DialogTitle>{t("cardPayouts.reverseThisPayout")}</DialogTitle>
             <DialogDescription>
-              A mirrored journal entry is posted — the original stays in the ledger for audit.
-            </DialogDescription>
+              {t("cardPayouts.aMirroredJournalEntryIs")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label>Reason</Label>
+            <Label>{t("cardPayouts.reason")}</Label>
             <Textarea
               value={reverseReason}
               onChange={(e) => setReverseReason(e.target.value)}
-              placeholder="e.g. Payout amount corrected by the acquirer"
+              placeholder={t("cardPayouts.eGPayoutAmountCorrected")}
               className="min-h-[80px]"
             />
           </div>
@@ -538,8 +528,7 @@ export default function CardSettlementClearing() {
           <ReversalStatusNotice status={reverseStatus} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setReverseId(null)}>
-              Cancel
-            </Button>
+              {t("cardPayouts.cancel")}</Button>
             <Button
               variant="destructive"
               onClick={handleReverse}
@@ -549,7 +538,7 @@ export default function CardSettlementClearing() {
                 !!(reverseStatus && !reverseStatus.allowed)
               }
             >
-              {reverseDeposit.isPending ? "Reversing…" : "Post reversal"}
+              {reverseDeposit.isPending ? t("cardPayouts.reversing") : t("cardPayouts.postReversal")}
             </Button>
           </DialogFooter>
         </DialogContent>

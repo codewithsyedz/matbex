@@ -199,7 +199,7 @@ export default function SupplierApHeadAudit() {
   if (!loading && !hasFeature("accounting")) {
     return (
       <LockedFeatureScreen
-        featureName="Supplier AP Head Audit Log"
+        featureName="Supplier balance checks"
         description="Track every creation, re-link and edit of supplier payable accounts in the Chart of Accounts."
         featureKey="accounting"
       />
@@ -211,7 +211,7 @@ export default function SupplierApHeadAudit() {
       <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between min-h-[56px]">
           <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
             <History className="h-7 w-7 text-primary" />
-            Supplier AP Head Audit Log
+            Supplier balance checks
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Every creation, re-link, rename, re-code and activation change on supplier payable accounts,
