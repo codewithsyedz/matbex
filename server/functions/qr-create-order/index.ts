@@ -7,6 +7,7 @@ import { env } from "../_runtime/env.ts";
 import { createClient } from "@matbex/client";
 import { z } from "zod";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { unitPrice } from "./price.ts";
 
 const ItemSchema = z.object({
   menu_item_id: z.string().uuid(),
@@ -96,20 +97,12 @@ serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const variant = (it.variant ?? "").toLowerCase();
-    const variantPrice = variant === "quarter" ? m.quarter_price
-      : variant === "half" ? m.half_price
-      : variant === "full" ? m.full_price
-      : null;
-    const unit = Number(
-      variantPrice ?? m.selling_price ?? m.full_price ?? m.half_price ?? m.quarter_price ?? NaN,
-    );
-    if (!Number.isFinite(unit) || unit < 0) {
+    const price = unitPrice(m, it.variant);
+    if (price === null) {
       return new Response(JSON.stringify({ error: "One or more items have no price configured" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const price = Math.round(unit * 100) / 100;
     pricedItems.push({
       menu_item_id: it.menu_item_id,
       name: m.name as string,
