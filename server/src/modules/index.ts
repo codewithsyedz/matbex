@@ -20,6 +20,7 @@ import { accountRoutes } from "./account/account.routes.js";
 import { closeRoutes } from "./close/close.routes.js";
 import { approvalsRoutes } from "./approvals/approvals.routes.js";
 import { healthRoutes } from "./health/health.routes.js";
+import { partnerRoutes } from "./partner/partner.routes.js";
 import { accountingAlertsRoutes } from "./accounting-alerts/accounting-alerts.routes.js";
 
 export async function apiV1Routes(app: FastifyInstance) {
@@ -34,5 +35,6 @@ export async function apiV1Routes(app: FastifyInstance) {
   await app.register(closeRoutes);
   await app.register(approvalsRoutes);
   await app.register(healthRoutes);
+  await app.register(partnerRoutes);
   await app.register(accountingAlertsRoutes);
 }

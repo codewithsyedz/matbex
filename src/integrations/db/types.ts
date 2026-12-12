@@ -12186,6 +12186,56 @@ export type Database = {
         }
         Relationships: []
       }
+      partner_api_keys: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          restaurant_ids: string[]
+          revoked_at: string | null
+          revoked_by: string | null
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name: string
+          restaurant_ids: string[]
+          revoked_at?: string | null
+          revoked_by?: string | null
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
+          restaurant_ids?: string[]
+          revoked_at?: string | null
+          revoked_by?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+            {
+              foreignKeyName: "partner_api_keys_tenant_id_fkey"
+              columns: ["tenant_id"]
+              isOneToOne: false
+              referencedRelation: "tenants"
+              referencedColumns: ["id"]
+            },
+          ]
+      }
       partner_settlement_acks: {
         Row: {
           acknowledged_at: string
