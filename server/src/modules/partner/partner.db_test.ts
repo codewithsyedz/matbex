@@ -9,7 +9,7 @@ import type postgres from "postgres";
 import { HttpError } from "../../lib/errors.js";
 import { closeModuleDb, moduleSql, withTestTransaction } from "../shared/db.js";
 import { newKey } from "./partner.auth.js";
-import { createKey, getMenu, listBranches, listKeys, revokeKey } from "./partner.service.js";
+import { createKey, getMenu, listBranches, listKeys, quote, revokeKey } from "./partner.service.js";
 
 type Fixture = { restaurantId: string; tenantId: string; ownerId: string };
 let fx: Fixture | null = null;
@@ -129,6 +129,78 @@ test("the menu lists active items at the prices the order function charges", asy
       const [p] = await tx<{ p: number }[]>`select public.resolve_menu_item_price(${fx!.restaurantId}, ${karahi}, ${v.variant})::float8 as p`;
       strictEqual(p.p, v.price);
     }
+  });
+});
+
+test("a quote charges exactly what the order function records", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const k = await make();
+    await tx`select set_config('request.jwt.claims', '{}', true)`;
+    const tiers = JSON.stringify([{ min_subtotal: 0, max_subtotal: 100, fee: 12.5 }, { min_subtotal: 100, max_subtotal: null, fee: 5 }]);
+    await tx`insert into public.online_ordering_settings (restaurant_id, accepting_orders, accept_pickup, accept_delivery, min_order_amount, delivery_fee_flat, delivery_fee_tiers)
+             values (${fx!.restaurantId}, true, true, true, 30, 9, ${tiers}::text::jsonb)
+             on conflict (restaurant_id) do update set accepting_orders = true, accept_pickup = true, accept_delivery = true, min_order_amount = 30,
+               delivery_fee_flat = 9, delivery_fee_tiers = excluded.delivery_fee_tiers`;
+    const item = async (name: string, selling: number, half: number) =>
+      (await tx<{ id: string }[]>`insert into public.menu_items (restaurant_id, name, selling_price, half_price) values (${fx!.restaurantId}, ${name}, ${selling}, ${half}) returning id`)[0].id;
+    const karahi = await item("Quote karahi", 46.35, 24.15);
+    const naan = await item("Quote naan", 3.33, 0);
+    const carts = [
+      [{ menu_item_id: karahi, variant: "half" as const, qty: 1 }, { menu_item_id: naan, qty: 7 }],
+      [{ menu_item_id: karahi, qty: 3 }, { menu_item_id: naan, variant: "regular" as const, qty: 1 }],
+    ];
+    const count = async () => (await tx<{ n: number }[]>`select count(*)::int as n from public.online_orders where restaurant_id = ${fx!.restaurantId}`)[0].n;
+    for (const order_type of ["pickup", "delivery"] as const) {
+      for (const items of carts) {
+        const had = await count();
+        const q = await quote(k.key, { restaurant_id: fx!.restaurantId, order_type, items });
+        strictEqual(await count(), had);
+        strictEqual(q.can_order, true);
+        const payload = JSON.stringify({ restaurant_id: fx!.restaurantId, order_type, customer_name: "Quote test", customer_phone: "0500000000", payment_method: "cash" });
+        const [o] = await tx<{ id: string }[]>`select public.public_create_online_order(${payload}::text::jsonb, ${JSON.stringify(items)}::text::jsonb) as id`;
+        const [saved] = await tx<{ subtotal: number; tax: number; delivery_fee: number; total: number }[]>`
+          select subtotal::float8, tax::float8, delivery_fee::float8, total::float8 from public.online_orders where id = ${o.id}`;
+        deepStrictEqual({ subtotal: q.subtotal, tax: q.tax, delivery_fee: q.delivery_fee, total: q.total }, { ...saved });
+      }
+    }
+  });
+});
+
+test("a quote rejects lines it can't sell and says what blocks the order", async (t) => {
+  if (!fx) return t.skip("no local fixture");
+  await rolledBack(async (tx) => {
+    const k = await make();
+    await tx`select set_config('request.jwt.claims', '{}', true)`;
+    const settings = async (accepting: boolean, delivery: boolean, min: number) => {
+      await tx`insert into public.online_ordering_settings (restaurant_id, accepting_orders, accept_pickup, accept_delivery, min_order_amount)
+               values (${fx!.restaurantId}, ${accepting}, true, ${delivery}, ${min})
+               on conflict (restaurant_id) do update set accepting_orders = excluded.accepting_orders, accept_pickup = true,
+                 accept_delivery = excluded.accept_delivery, min_order_amount = excluded.min_order_amount`;
+      await tx`update public.restaurants set paused_until = null where id = ${fx!.restaurantId}`;
+    };
+    const item = async (restaurantId: string, online = true) =>
+      (await tx<{ id: string }[]>`insert into public.menu_items (restaurant_id, name, selling_price, available_online) values (${restaurantId}, 'Quote item', 40, ${online}) returning id`)[0].id;
+    const [other] = await tx<{ id: string }[]>`insert into public.restaurants (name, tenant_id) values ('Quote test: not covered', ${fx!.tenantId}) returning id`;
+    const good = await item(fx!.restaurantId), offline = await item(fx!.restaurantId, false), foreign = await item(other.id);
+    const ask = (order_type: "pickup" | "delivery", items: { menu_item_id: string; variant?: "half"; qty: number }[]) =>
+      quote(k.key, { restaurant_id: fx!.restaurantId, order_type, items });
+
+    await settings(true, false, 50);
+    const mixed = await ask("pickup", [{ menu_item_id: offline, qty: 1 }, { menu_item_id: good, qty: 2 }, { menu_item_id: good, variant: "half", qty: 1 }, { menu_item_id: foreign, qty: 1 }, { menu_item_id: randomUUID(), qty: 1 }]);
+    deepStrictEqual(mixed.rejected_lines.map((r) => [r.index, r.reason]), [[0, "item_unavailable"], [2, "variant_unavailable"], [3, "item_unavailable"], [4, "item_unavailable"]]);
+    deepStrictEqual([mixed.lines.length, mixed.lines[0].index, mixed.total, mixed.can_order, mixed.blocking_reasons.length], [1, 1, 80, false, 0]);
+
+    deepStrictEqual((await ask("delivery", [{ menu_item_id: good, qty: 1 }])).blocking_reasons, ["order_type_not_accepted", "below_min_order"]);
+    await settings(false, true, 0);
+    deepStrictEqual((await ask("pickup", [{ menu_item_id: good, qty: 1 }])).blocking_reasons, ["not_accepting_orders"]);
+    await settings(true, true, 0);
+    strictEqual((await ask("delivery", [{ menu_item_id: offline, qty: 1 }])).total, 0);
+    await tx`update public.restaurants set paused_until = now() + interval '1 hour' where id = ${fx!.restaurantId}`;
+    deepStrictEqual((await ask("pickup", [{ menu_item_id: good, qty: 1 }])).blocking_reasons, ["not_accepting_orders"]);
+
+    await rejects(quote(k.key, { restaurant_id: other.id, order_type: "pickup", items: [{ menu_item_id: foreign, qty: 1 }] }), fails(404, "location_not_found"));
+    await rejects(quote(newKey().key, { restaurant_id: fx!.restaurantId, order_type: "pickup", items: [{ menu_item_id: good, qty: 1 }] }), fails(401, "invalid_api_key"));
   });
 });
 

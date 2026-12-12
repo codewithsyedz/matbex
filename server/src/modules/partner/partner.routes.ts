@@ -8,14 +8,16 @@
 import type { FastifyInstance } from "fastify";
 import { requireUser } from "../shared/auth.js";
 import { rateLimitKey } from "./partner.auth.js";
-import { createKeyBody, keyParams, keysQuery, menuQuery, revokeBody, type CreateKeyInput } from "./partner.schema.js";
-import { createKey, getMenu, listBranches, listKeys, revokeKey } from "./partner.service.js";
+import { createKeyBody, keyParams, keysQuery, menuQuery, quoteBody, revokeBody, type CreateKeyInput, type QuoteInput } from "./partner.schema.js";
+import { createKey, getMenu, listBranches, listKeys, quote, revokeKey } from "./partner.service.js";
 
 export async function partnerRoutes(app: FastifyInstance) {
   const read = { rateLimit: { max: 120, timeWindow: "1 minute", keyGenerator: rateLimitKey } };
   app.get("/public/branches", { config: read }, async (req) => listBranches(req.headers["x-matbex-key"]));
   app.get<{ Querystring: { restaurant_id: string } }>("/public/menu", { schema: { querystring: menuQuery }, config: read },
     async (req) => getMenu(req.headers["x-matbex-key"], req.query.restaurant_id));
+  app.post<{ Body: QuoteInput }>("/public/quote", { schema: { body: quoteBody }, config: read },
+    async (req) => quote(req.headers["x-matbex-key"], req.body));
 
   const manage = { rateLimit: { max: 30, timeWindow: "1 minute" } };
   app.get<{ Querystring: { restaurantId: string } }>("/partner-keys", { schema: { querystring: keysQuery }, config: manage },

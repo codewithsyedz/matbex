@@ -5,7 +5,7 @@ import { requireRestaurantRole } from "../shared/access.js";
 import { inServiceTx } from "../shared/db.js";
 import { newKey, requireCovered, withPartner } from "./partner.auth.js";
 import { partnerRepository, type MenuRow } from "./partner.repository.js";
-import type { CreateKeyInput, PartnerKey, PublicBranch, PublicMenu, Variant } from "./partner.schema.js";
+import type { BlockingReason, CreateKeyInput, PartnerKey, PublicBranch, PublicMenu, Quote, QuoteInput, Variant } from "./partner.schema.js";
 
 type Claims = DbClaims & { sub: string };
 
@@ -39,6 +39,47 @@ export const getMenu = (key: unknown, restaurantId: string): Promise<PublicMenu>
           available: i.available_online !== false && variants.length > 0, variants,
         };
       }),
+    };
+  });
+
+/**
+ * Prices a cart the way the order will be charged. Stricter than public_create_online_order, which
+ * charges the regular price for a portion the item isn't sold in: here that line is rejected, so a
+ * customer never pays for something other than what the website showed.
+ */
+export const quote = (key: unknown, input: QuoteInput): Promise<Quote> =>
+  withPartner(key, async (t, caller) => {
+    requireCovered(caller, input.restaurant_id);
+    const repo = partnerRepository(t);
+    const [branch] = await repo.branches([input.restaurant_id]);
+    const menu = new Map((await repo.items(input.restaurant_id)).map((i) => [i.id, i]));
+    const wanted = input.items.map((l) => ({ ...l, menu_item_id: l.menu_item_id.toLowerCase(), variant: l.variant ?? ("regular" as const) }));
+    const prices = await repo.prices(input.restaurant_id, wanted);
+
+    const lines: Quote["lines"] = [];
+    const rejected: Quote["rejected_lines"] = [];
+    wanted.forEach((l, index) => {
+      const item = menu.get(l.menu_item_id);
+      const variants = item && item.available_online !== false ? variantsOf(item) : [];
+      const price = prices[index].price;
+      if (!item || !variants.length || price === null) {
+        rejected.push({ index, menu_item_id: l.menu_item_id, reason: "item_unavailable" });
+      } else if (!variants.some((v) => v.variant === l.variant)) {
+        rejected.push({ index, menu_item_id: l.menu_item_id, reason: "variant_unavailable" });
+      } else {
+        lines.push({ index, menu_item_id: item.id, name: item.name, variant: l.variant, qty: l.qty, unit_price: price, line_total: Math.round(price * 100) * l.qty / 100 });
+      }
+    });
+
+    const itemsTotal = lines.reduce((sum, l) => sum + Math.round(l.line_total * 100), 0) / 100;
+    const blocking: BlockingReason[] = [];
+    if (!branch.accepting_orders) blocking.push("not_accepting_orders");
+    if (!(input.order_type === "delivery" ? branch.accept_delivery : branch.accept_pickup)) blocking.push("order_type_not_accepted");
+    if (itemsTotal < branch.min_order_amount) blocking.push("below_min_order");
+    return {
+      restaurant_id: input.restaurant_id, order_type: input.order_type, currency: branch.currency,
+      can_order: !blocking.length && !rejected.length, blocking_reasons: blocking, lines, rejected_lines: rejected,
+      items_total: itemsTotal, ...(await repo.totals(input.restaurant_id, input.order_type, itemsTotal)), min_order_amount: branch.min_order_amount,
     };
   });
 
