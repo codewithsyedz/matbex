@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useBranch } from "@/contexts/BranchContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useBalanceSheet } from "@/hooks/useBalanceSheet";
+import { consolidateProfitLoss } from "@/lib/profitLossTotals";
 import { useProfitLossReport, type ProfitLossExpenseLine, type ProfitLossGroup, type ProfitLossLine, type ProfitLossSection } from "@/hooks/useProfitLossReport";
 
 const SECTION_ORDER: ProfitLossSection[] = ["revenue", "cogs", "expense"];
@@ -48,24 +49,7 @@ export default function ProfitLoss() {
   const { groups, isLoading, error } = useProfitLossReport(fromDate, toDate, selectedBranchId);
   const { groups: balanceSheetGroups, isLoading: reconciliationLoading, error: reconciliationError } = useBalanceSheet(toDate, selectedBranchId, fromDate);
 
-  const consolidated = useMemo(() => {
-    const total = (field: "revenue" | "cogs" | "grossProfit" | "expenses" | "netProfit") =>
-      groups.reduce((sum, group) => sum + convert(group[field], group.currencyCode), 0);
-    const revenue = total("revenue");
-    const cogs = total("cogs");
-    const grossProfit = total("grossProfit");
-    const expenses = total("expenses");
-    const netProfit = total("netProfit");
-    return {
-      revenue,
-      cogs,
-      grossProfit,
-      expenses,
-      netProfit,
-      grossMargin: revenue !== 0 ? (grossProfit / revenue) * 100 : 0,
-      netMargin: revenue !== 0 ? (netProfit / revenue) * 100 : 0,
-    };
-  }, [convert, groups]);
+  const consolidated = useMemo(() => consolidateProfitLoss(groups, convert), [convert, groups]);
 
   const consolidatedLines = useMemo(() => {
     const lines = new Map<string, ProfitLossLine>();

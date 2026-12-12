@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth, subMonths } from "date-fns";
 import {
@@ -52,9 +53,10 @@ import {
   resolveCapexHandoff,
   type CapexHandoff,
 } from "@/lib/capexHandoff";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 
 export default function FixedAssets() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { branches, activeBranchId, pinnedBranchId } = useBranch();
   const scopedBranchId = pinnedBranchId ?? activeBranchId ?? null;
@@ -68,7 +70,7 @@ export default function FixedAssets() {
   const { data: assetInvoices = {} } = useQuery({
     queryKey: ["installment-asset-invoices"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await (db as any)
         .from("installment_plans")
         .select("asset_id, invoice_url, description")
         .not("asset_id", "is", null)
@@ -109,7 +111,7 @@ export default function FixedAssets() {
   const [tab, setTab] = useState("register");
 
   const branchName = (id: string | null | undefined) =>
-    id ? branches.find((b) => b.id === id)?.name ?? "Unknown branch" : "All branches";
+    id ? branches.find((b) => b.id === id)?.name ?? t("fixedAssets.unknownBranch") : t("fixedAssets.allBranches");
 
   const cashAccounts = useMemo(
     () =>
@@ -145,7 +147,7 @@ export default function FixedAssets() {
   const submitSettings = async () => {
     const value = Number(thresholdInput);
     if (!(value >= 0)) {
-      toast.error("Enter a valid capitalization threshold");
+      toast.error(t("fixedAssets.toast.thresholdInvalid"));
       return;
     }
     try {
@@ -158,10 +160,10 @@ export default function FixedAssets() {
         autoPostEnabled: autoPost,
         autoPostDay: day,
       });
-      toast.success("Capitalization policy saved");
+      toast.success(t("fixedAssets.toast.policySaved"));
       setSettingsOpen(false);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not save the policy");
+      toast.error(e.message || t("fixedAssets.toast.policyFailed"));
     }
   };
 
@@ -250,11 +252,11 @@ export default function FixedAssets() {
 
   const submitPurchase = async () => {
     if (!name.trim() || !(grossCost > 0)) {
-      toast.error("Enter the item name and its purchase cost");
+      toast.error(t("fixedAssets.toast.itemRequired"));
       return;
     }
     if (funding === "partner" && !capitalAccount) {
-      toast.error("Choose the partner account funding this purchase");
+      toast.error(t("fixedAssets.toast.partnerRequired"));
       return;
     }
     try {
@@ -281,8 +283,8 @@ export default function FixedAssets() {
       });
       toast.success(
         result.decision === "capitalized"
-          ? `Capitalized as a fixed asset (${money(Number(result.net_amount))})`
-          : `Below threshold — booked straight to expense (${money(Number(result.net_amount))})`,
+          ? t("fixedAssets.toast.capitalized", { amount: money(Number(result.net_amount)) })
+          : t("fixedAssets.toast.expensed", { amount: money(Number(result.net_amount)) }),
       );
       if (capexHandoff?.status === "pending") {
         const resolved = resolveCapexHandoff({
@@ -296,7 +298,7 @@ export default function FixedAssets() {
       setPurchaseOpen(false);
       resetPurchase();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not record the purchase");
+      toast.error(e.message || t("fixedAssets.toast.purchaseFailed"));
     }
   };
 
@@ -310,12 +312,12 @@ export default function FixedAssets() {
         branchId: scopedBranchId,
       });
       if (!result.assets) {
-        toast.info("Nothing to depreciate for that month — it may already be posted");
+        toast.info(t("fixedAssets.toast.nothingToDepreciate"));
       } else {
-        toast.success(`Posted depreciation for ${result.assets} asset(s): ${money(Number(result.amount))}`);
+        toast.success(t("fixedAssets.toast.depreciationPosted", { count: Number(result.assets), amount: money(Number(result.amount)) }));
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Could not post depreciation");
+      toast.error(e.message || t("fixedAssets.toast.depreciationFailed"));
     }
   };
 
@@ -350,7 +352,7 @@ export default function FixedAssets() {
   const submitDisposal = async () => {
     if (!disposeId) return;
     if (isSaleDisposal && disposalProceeds > 0 && settlementMethod === "none") {
-      toast.error("Choose how the proceeds were received");
+      toast.error(t("fixedAssets.toast.settlementRequired"));
       return;
     }
     try {
@@ -368,16 +370,17 @@ export default function FixedAssets() {
         notes: disposalNotes.trim() || null,
       });
       const gain = Number(result.gain_loss);
-      const outcome =
-        gain >= 0 ? `gain of ${money(gain)}` : `loss of ${money(Math.abs(gain))}`;
+      const outcome = gain >= 0
+        ? t("fixedAssets.toast.gainOf", { amount: money(gain) })
+        : t("fixedAssets.toast.lossOf", { amount: money(Math.abs(gain)) });
       toast.success(
         result.settlement_status === "pending"
-          ? `Disposal posted — ${outcome}. Amount is outstanding on Asset Disposal Receivable.`
-          : `Disposal posted — ${outcome}`,
+          ? t("fixedAssets.toast.disposalPostedPending", { outcome })
+          : t("fixedAssets.toast.disposalPosted", { outcome }),
       );
       setDisposeId(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not dispose the asset");
+      toast.error(e.message || t("fixedAssets.toast.disposalFailed"));
     }
   };
 
@@ -395,10 +398,10 @@ export default function FixedAssets() {
         settledOn: settleDate,
         accountId: settleAccount || null,
       });
-      toast.success(`Settlement posted — ${money(Number(res.amount))} received`);
+      toast.success(t("fixedAssets.toast.settlementPosted", { amount: money(Number(res.amount)) }));
       setSettleId(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not post the settlement");
+      toast.error(e.message || t("fixedAssets.toast.settlementFailed"));
     }
   };
 
@@ -438,26 +441,21 @@ export default function FixedAssets() {
   return (
     <div className="container mx-auto max-w-7xl py-5 md:py-7 space-y-5 md:space-y-6">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 min-h-[56px]">
-          <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">Fixed Asset Register</h1>
+          <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">{t("fixedAssets.fixedAssetRegister")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Equipment above the capitalization threshold is capitalized and depreciated. Anything below
-            it is booked straight to expense, so smallwares never clutter the register.
-          </p>
+            {t("fixedAssets.equipmentAboveTheCapitalizationThreshold")}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <BranchScopeSelector hint="Assets and depreciation follow this branch" />
+          <BranchScopeSelector hint={t("fixedAssets.branchHint")} />
           <Button variant="outline" onClick={openSettings}>
-            <Settings2 className="h-4 w-4 mr-2" />
-            Policy
-          </Button>
+            <Settings2 className="h-4 w-4 me-2" />
+            {t("fixedAssets.policy")}</Button>
           <Button variant="outline" onClick={exportRegister} disabled={!summaries.length}>
-            <Download className="h-4 w-4 mr-2" />
-            Export
-          </Button>
+            <Download className="h-4 w-4 me-2" />
+            {t("fixedAssets.export")}</Button>
           <Button onClick={() => setPurchaseOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Record equipment purchase
-          </Button>
+            <Plus className="h-4 w-4 me-2" />
+            {t("fixedAssets.recordEquipmentPurchase")}</Button>
         </div>
       </div>
 
@@ -467,27 +465,25 @@ export default function FixedAssets() {
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Landmark className="h-4 w-4 text-primary" />
               {capexHandoff.status === "pending"
-                ? "Continue the blocked expense here"
-                : "Purchase recorded — back to the expense"}
+                ? t("fixedAssets.continueTheBlockedExpenseHere")
+                : t("fixedAssets.purchaseRecordedBackToThe")}
             </CardTitle>
             <CardDescription>
               {capexHandoff.status === "pending"
-                ? `"${capexHandoff.draft?.description || "Your expense"}" was blocked because it used a fixed asset account. Record it below and the ledger entry, useful life and depreciation are created for you.`
+                ? t("fixedAssets.capexBlocked", { description: capexHandoff.draft?.description || t("fixedAssets.yourExpense") })
                 : capexHandoff.resolution?.kind === "capitalized"
-                  ? "The asset and its ledger entry are posted. Nothing more to save in Expenses — return there to close the blocked entry."
-                  : "It fell below the capitalization threshold, so the register booked it straight to expense. Return to Expenses to confirm and close the blocked entry."}
+                  ? t("fixedAssets.theAssetAndItsLedger")
+                  : t("fixedAssets.itFellBelowTheCapitalization")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {capexHandoff.status === "pending" && (
               <Button onClick={() => setPurchaseOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Open prefilled purchase
-              </Button>
+                <Plus className="h-4 w-4 me-2" />
+                {t("fixedAssets.openPrefilledPurchase")}</Button>
             )}
             <Button variant="outline" onClick={returnToExpense}>
-              Return to the expense
-            </Button>
+              {t("fixedAssets.returnToTheExpense")}</Button>
             <Button
               variant="ghost"
               onClick={() => {
@@ -495,8 +491,7 @@ export default function FixedAssets() {
                 setCapexHandoff(null);
               }}
             >
-              Dismiss
-            </Button>
+              {t("fixedAssets.dismiss")}</Button>
           </CardContent>
         </Card>
       )}
@@ -506,17 +501,13 @@ export default function FixedAssets() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
-              Set up the register
-            </CardTitle>
+              {t("fixedAssets.setUpTheRegister")}</CardTitle>
             <CardDescription>
-              Provision the asset, accumulated depreciation and depreciation expense accounts along with
-              the default asset classes (kitchen equipment, furniture, technology, vehicles, leasehold).
-            </CardDescription>
+              {t("fixedAssets.provisionTheAssetAccumulatedDepreciation")}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button onClick={() => bootstrap.mutate()} disabled={bootstrap.isPending}>
-              Provision accounts and classes
-            </Button>
+              {t("fixedAssets.provisionAccountsAndClasses")}</Button>
           </CardContent>
         </Card>
       )}
@@ -525,23 +516,21 @@ export default function FixedAssets() {
         <Card>
           <CardHeader className="pb-3">
             <CardDescription className="flex items-center gap-2">
-              <Landmark className="h-3.5 w-3.5" /> Capitalization threshold
-            </CardDescription>
+              <Landmark className="h-3.5 w-3.5" /> {t("fixedAssets.capitalizationThreshold")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-xl font-light">{money(threshold)}</p>
             <p className="text-xs text-muted-foreground mt-1">
               {settings?.auto_expense_below_threshold === false
-                ? "Auto-expense off — everything capitalizes"
-                : "Below this goes to expense"}
+                ? t("fixedAssets.autoExpenseOffEverythingCapitalizes")
+                : t("fixedAssets.belowThisGoesToExpense")}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-3">
             <CardDescription className="flex items-center gap-2">
-              <Building2 className="h-3.5 w-3.5" /> Assets on register
-            </CardDescription>
+              <Building2 className="h-3.5 w-3.5" /> {t("fixedAssets.assetsOnRegister")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-xl font-light">{totals.count}</p>
@@ -549,7 +538,7 @@ export default function FixedAssets() {
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Gross cost</CardDescription>
+            <CardDescription>{t("fixedAssets.grossCost")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-xl font-light">{money(totals.cost)}</p>
@@ -557,7 +546,7 @@ export default function FixedAssets() {
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Accumulated depreciation</CardDescription>
+            <CardDescription>{t("fixedAssets.accumulatedDepreciation")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-xl font-light">{money(totals.accumulated)}</p>
@@ -566,13 +555,12 @@ export default function FixedAssets() {
         <Card>
           <CardHeader className="pb-3">
             <CardDescription className="flex items-center gap-2">
-              <TrendingDown className="h-3.5 w-3.5" /> Net book value
-            </CardDescription>
+              <TrendingDown className="h-3.5 w-3.5" /> {t("fixedAssets.netBookValue")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-xl font-light">{money(totals.netBookValue)}</p>
             <p className="text-xs text-muted-foreground mt-1">
-              {money(totals.monthlyCharge)} / month charge
+              {t("fixedAssets.perMonthCharge", { amount: money(totals.monthlyCharge) })}
             </p>
           </CardContent>
         </Card>
@@ -580,16 +568,16 @@ export default function FixedAssets() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="register">Register</TabsTrigger>
-          <TabsTrigger value="depreciation">Depreciation</TabsTrigger>
-          <TabsTrigger value="disposals">Disposals</TabsTrigger>
-          <TabsTrigger value="classes">Classes</TabsTrigger>
+          <TabsTrigger value="register">{t("fixedAssets.register")}</TabsTrigger>
+          <TabsTrigger value="depreciation">{t("fixedAssets.depreciation")}</TabsTrigger>
+          <TabsTrigger value="disposals">{t("fixedAssets.disposals")}</TabsTrigger>
+          <TabsTrigger value="classes">{t("fixedAssets.classes")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="register" className="mt-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-medium">Assets</CardTitle>
+              <CardTitle className="text-base font-medium">{t("fixedAssets.assets")}</CardTitle>
               <CardDescription>{branchName(scopedBranchId)}</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
@@ -597,15 +585,15 @@ export default function FixedAssets() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Asset</TableHead>
-                      <TableHead>Class</TableHead>
-                      <TableHead>Branch</TableHead>
-                      <TableHead>Acquired</TableHead>
-                      <TableHead className="text-right">Cost</TableHead>
-                      <TableHead className="text-right">Monthly</TableHead>
-                      <TableHead className="text-right">Accumulated</TableHead>
-                      <TableHead className="text-right">Net book value</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead>{t("fixedAssets.asset")}</TableHead>
+                      <TableHead>{t("fixedAssets.class")}</TableHead>
+                      <TableHead>{t("fixedAssets.branch")}</TableHead>
+                      <TableHead>{t("fixedAssets.acquired")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.cost")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.monthly")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.accumulated")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.netBookValue")}</TableHead>
+                      <TableHead>{t("fixedAssets.status")}</TableHead>
                       <TableHead />
                     </TableRow>
                   </TableHeader>
@@ -613,15 +601,13 @@ export default function FixedAssets() {
                     {isLoading && (
                       <TableRow>
                         <TableCell colSpan={10} className="text-center text-sm text-muted-foreground py-8">
-                          Loading assets…
-                        </TableCell>
+                          {t("fixedAssets.loadingAssets")}</TableCell>
                       </TableRow>
                     )}
                     {!isLoading && !summaries.length && (
                       <TableRow>
                         <TableCell colSpan={10} className="text-center text-sm text-muted-foreground py-8">
-                          No capitalized assets yet. Below-threshold purchases stay in expenses by design.
-                        </TableCell>
+                          {t("fixedAssets.noCapitalizedAssetsYetBelow")}</TableCell>
                       </TableRow>
                     )}
                     {summaries.map((s) => (
@@ -630,18 +616,18 @@ export default function FixedAssets() {
                           <div className="font-medium">{s.name}</div>
                           <div className="text-xs text-muted-foreground">
                             {s.asset_tag ? `${s.asset_tag} · ` : ""}
-                            {s.supplier_name ?? "No supplier"}
+                            {s.supplier_name ?? t("fixedAssets.noSupplier")}
                           </div>
                         </TableCell>
                         <TableCell className="text-sm">{s.className}</TableCell>
                         <TableCell className="text-sm">{branchName(s.branch_id)}</TableCell>
                         <TableCell className="text-sm">{s.acquisition_date}</TableCell>
-                        <TableCell className="text-right">{money(Number(s.cost))}</TableCell>
-                        <TableCell className="text-right">{money(s.monthlyDepreciation)}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">{money(Number(s.cost))}</TableCell>
+                        <TableCell className="text-end">{money(s.monthlyDepreciation)}</TableCell>
+                        <TableCell className="text-end">
                           {money(Number(s.accumulated_depreciation))}
                         </TableCell>
-                        <TableCell className="text-right">{money(s.netBookValue)}</TableCell>
+                        <TableCell className="text-end">{money(s.netBookValue)}</TableCell>
                         <TableCell>
                           <Badge
                             variant={
@@ -652,10 +638,10 @@ export default function FixedAssets() {
                                   : "secondary"
                             }
                           >
-                            {s.status === "fully_depreciated" ? "Fully depreciated" : s.status}
+                            {s.status === "fully_depreciated" ? t("fixedAssets.fullyDepreciated") : s.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <div className="flex items-center justify-end gap-1">
                             {assetInvoices[s.id] && (
                               <InvoiceActions
@@ -669,8 +655,7 @@ export default function FixedAssets() {
                               size="sm"
                               onClick={() => openDisposal(s.id)}
                             >
-                              Dispose / write off
-                            </Button>
+                              {t("fixedAssets.disposeWriteOff")}</Button>
                             )}
                           </div>
                         </TableCell>
@@ -688,36 +673,34 @@ export default function FixedAssets() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-medium flex items-center gap-2">
                 <CalendarClock className="h-4 w-4" />
-                Automatic monthly job
-              </CardTitle>
+                {t("fixedAssets.automaticMonthlyJob")}</CardTitle>
               <CardDescription>
                 {settings?.auto_post_enabled === false
-                  ? "Automatic posting is off — depreciation must be posted manually below."
-                  : `Runs daily and posts the closed month on day ${settings?.auto_post_day ?? 1}, straight-line per asset class useful life.`}
+                  ? t("fixedAssets.automaticPostingIsOffDepreciation")
+                  : t("fixedAssets.runsDaily", { day: settings?.auto_post_day ?? 1 })}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-6 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground">Status</p>
+                <p className="text-xs text-muted-foreground">{t("fixedAssets.status")}</p>
                 <Badge variant={settings?.auto_post_enabled === false ? "outline" : "secondary"}>
-                  {settings?.auto_post_enabled === false ? "Disabled" : "Enabled"}
+                  {settings?.auto_post_enabled === false ? t("fixedAssets.disabled") : t("fixedAssets.enabled")}
                 </Badge>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Last month auto-posted</p>
+                <p className="text-xs text-muted-foreground">{t("fixedAssets.lastMonthAutoPosted")}</p>
                 <p>
                   {settings?.last_auto_posted_month
-                    ? format(new Date(settings.last_auto_posted_month), "MMM yyyy")
-                    : "Not yet run"}
+                    ? new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(settings.last_auto_posted_month))
+                    : t("fixedAssets.notYetRun")}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Monthly charge at current register</p>
+                <p className="text-xs text-muted-foreground">{t("fixedAssets.monthlyChargeAtCurrentRegister")}</p>
                 <p>{money(totals.monthlyCharge)}</p>
               </div>
               <Button variant="outline" size="sm" onClick={openSettings}>
-                Change schedule
-              </Button>
+                {t("fixedAssets.changeSchedule")}</Button>
             </CardContent>
           </Card>
 
@@ -725,16 +708,13 @@ export default function FixedAssets() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-medium flex items-center gap-2">
                 <CalendarClock className="h-4 w-4" />
-                Post monthly depreciation
-              </CardTitle>
+                {t("fixedAssets.postMonthlyDepreciation")}</CardTitle>
               <CardDescription>
-                Posts DR depreciation expense / CR accumulated depreciation on the last day of the month.
-                Each asset can only be depreciated once per month.
-              </CardDescription>
+                {t("fixedAssets.postsDrDepreciationExpenseCr")}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-end gap-3">
               <div className="space-y-1">
-                <Label>Month</Label>
+                <Label>{t("fixedAssets.month")}</Label>
                 <Input
                   type="month"
                   value={depMonth}
@@ -743,35 +723,33 @@ export default function FixedAssets() {
                 />
               </div>
               <Button onClick={runDepreciation} disabled={postDepreciation.isPending}>
-                Post depreciation
-              </Button>
+                {t("fixedAssets.postDepreciation")}</Button>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-medium">Run log</CardTitle>
-              <CardDescription>Automatic and manual depreciation runs.</CardDescription>
+              <CardTitle className="text-base font-medium">{t("fixedAssets.runLog")}</CardTitle>
+              <CardDescription>{t("fixedAssets.automaticAndManualDepreciationRuns")}</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Run at</TableHead>
-                      <TableHead>Period</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Assets</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>{t("fixedAssets.runAt")}</TableHead>
+                      <TableHead>{t("fixedAssets.period")}</TableHead>
+                      <TableHead>{t("fixedAssets.type")}</TableHead>
+                      <TableHead>{t("fixedAssets.status")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.assets")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.amount")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!runs.length && (
                       <TableRow>
                         <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                          No depreciation runs recorded yet.
-                        </TableCell>
+                          {t("fixedAssets.noDepreciationRunsRecordedYet")}</TableCell>
                       </TableRow>
                     )}
                     {runs.map((r) => (
@@ -779,7 +757,7 @@ export default function FixedAssets() {
                         <TableCell className="text-sm text-muted-foreground">
                           {format(new Date(r.created_at), "yyyy-MM-dd HH:mm")}
                         </TableCell>
-                        <TableCell>{format(new Date(r.period_month), "MMM yyyy")}</TableCell>
+                        <TableCell>{new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(r.period_month))}</TableCell>
                         <TableCell className="capitalize">{r.run_type}</TableCell>
                         <TableCell>
                           <Badge
@@ -799,8 +777,8 @@ export default function FixedAssets() {
                             </p>
                           )}
                         </TableCell>
-                        <TableCell className="text-right">{r.assets_count}</TableCell>
-                        <TableCell className="text-right">{money(Number(r.total_amount))}</TableCell>
+                        <TableCell className="text-end">{r.assets_count}</TableCell>
+                        <TableCell className="text-end">{money(Number(r.total_amount))}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -811,36 +789,35 @@ export default function FixedAssets() {
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-medium">Depreciation history</CardTitle>
+              <CardTitle className="text-base font-medium">{t("fixedAssets.depreciationHistory")}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Period</TableHead>
-                      <TableHead>Asset</TableHead>
-                      <TableHead>Branch</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Posted</TableHead>
+                      <TableHead>{t("fixedAssets.period")}</TableHead>
+                      <TableHead>{t("fixedAssets.asset")}</TableHead>
+                      <TableHead>{t("fixedAssets.branch")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.amount")}</TableHead>
+                      <TableHead>{t("fixedAssets.posted")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!depreciation.length && (
                       <TableRow>
                         <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
-                          No depreciation posted yet.
-                        </TableCell>
+                          {t("fixedAssets.noDepreciationPostedYet")}</TableCell>
                       </TableRow>
                     )}
                     {depreciation.map((d) => (
                       <TableRow key={d.id}>
-                        <TableCell>{format(new Date(d.period_month), "MMM yyyy")}</TableCell>
+                        <TableCell>{new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).format(new Date(d.period_month))}</TableCell>
                         <TableCell>
-                          {summaries.find((s) => s.id === d.asset_id)?.name ?? "Asset"}
+                          {summaries.find((s) => s.id === d.asset_id)?.name ?? t("fixedAssets.asset")}
                         </TableCell>
                         <TableCell>{branchName(d.branch_id)}</TableCell>
-                        <TableCell className="text-right">{money(Number(d.amount))}</TableCell>
+                        <TableCell className="text-end">{money(Number(d.amount))}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {format(new Date(d.posted_at), "yyyy-MM-dd")}
                         </TableCell>
@@ -857,13 +834,13 @@ export default function FixedAssets() {
           <div className="grid gap-4 sm:grid-cols-3">
             <Card>
               <CardHeader className="pb-3">
-                <CardDescription>Assets disposed</CardDescription>
+                <CardDescription>{t("fixedAssets.assetsDisposed")}</CardDescription>
                 <CardTitle className="text-base font-medium">{disposals.length}</CardTitle>
               </CardHeader>
             </Card>
             <Card>
               <CardHeader className="pb-3">
-                <CardDescription>Net gain / (loss)</CardDescription>
+                <CardDescription>{t("fixedAssets.netGainLoss")}</CardDescription>
                 <CardTitle className="text-base font-medium">
                   {money(disposals.reduce((t, d) => t + Number(d.gain_loss || 0), 0))}
                 </CardTitle>
@@ -871,7 +848,7 @@ export default function FixedAssets() {
             </Card>
             <Card>
               <CardHeader className="pb-3">
-                <CardDescription>Awaiting settlement</CardDescription>
+                <CardDescription>{t("fixedAssets.awaitingSettlement")}</CardDescription>
                 <CardTitle className="text-base font-medium">
                   {money(
                     disposals
@@ -885,34 +862,32 @@ export default function FixedAssets() {
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-medium">Disposal & write-off register</CardTitle>
+              <CardTitle className="text-base font-medium">{t("fixedAssets.disposalWriteOffRegister")}</CardTitle>
               <CardDescription>
-                Every removal from the register with its settlement details and posted gain or loss.
-              </CardDescription>
+                {t("fixedAssets.everyRemovalFromTheRegister")}</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Asset</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead>Counterparty</TableHead>
-                      <TableHead className="text-right">Proceeds</TableHead>
-                      <TableHead className="text-right">VAT</TableHead>
-                      <TableHead className="text-right">Net book value</TableHead>
-                      <TableHead className="text-right">Gain / (loss)</TableHead>
-                      <TableHead>Settlement</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
+                      <TableHead>{t("fixedAssets.date")}</TableHead>
+                      <TableHead>{t("fixedAssets.asset")}</TableHead>
+                      <TableHead>{t("fixedAssets.reason")}</TableHead>
+                      <TableHead>{t("fixedAssets.counterparty")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.proceeds")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.vat")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.netBookValue")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.gainLoss")}</TableHead>
+                      <TableHead>{t("fixedAssets.settlement")}</TableHead>
+                      <TableHead className="text-end">{t("fixedAssets.action")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!disposals.length && (
                       <TableRow>
                         <TableCell colSpan={10} className="text-center text-sm text-muted-foreground py-8">
-                          No disposals or write-offs recorded yet.
-                        </TableCell>
+                          {t("fixedAssets.noDisposalsOrWriteOffs")}</TableCell>
                       </TableRow>
                     )}
                     {disposals.map((d) => {
@@ -922,7 +897,7 @@ export default function FixedAssets() {
                         <TableRow key={d.id}>
                           <TableCell className="text-sm">{d.disposal_date}</TableCell>
                           <TableCell>
-                            <div className="font-medium">{asset?.name ?? "Asset"}</div>
+                            <div className="font-medium">{asset?.name ?? t("fixedAssets.asset")}</div>
                             <div className="text-xs text-muted-foreground">
                               {branchName(d.branch_id)}
                               {d.reference_number ? ` · ${d.reference_number}` : ""}
@@ -932,11 +907,11 @@ export default function FixedAssets() {
                             {d.disposal_type.replace("_", " ")}
                           </TableCell>
                           <TableCell className="text-sm">{d.counterparty_name ?? "—"}</TableCell>
-                          <TableCell className="text-right">{money(Number(d.proceeds))}</TableCell>
-                          <TableCell className="text-right">{money(Number(d.vat_amount))}</TableCell>
-                          <TableCell className="text-right">{money(Number(d.net_book_value))}</TableCell>
+                          <TableCell className="text-end">{money(Number(d.proceeds))}</TableCell>
+                          <TableCell className="text-end">{money(Number(d.vat_amount))}</TableCell>
+                          <TableCell className="text-end">{money(Number(d.net_book_value))}</TableCell>
                           <TableCell
-                            className={`text-right ${gain < 0 ? "text-destructive" : "text-primary"}`}
+                            className={`text-end ${gain < 0 ? "text-destructive" : "text-primary"}`}
                           >
                             {money(gain)}
                           </TableCell>
@@ -951,13 +926,13 @@ export default function FixedAssets() {
                               }
                             >
                               {d.settlement_method === "none"
-                                ? "No proceeds"
+                                ? t("fixedAssets.noProceeds")
                                 : d.settlement_status === "pending"
-                                  ? "Outstanding"
-                                  : `Settled · ${d.settlement_method}`}
+                                  ? t("fixedAssets.outstanding")
+                                  : t("fixedAssets.settledWith", { method: t(`fixedAssets.settlementMethod.${d.settlement_method}`, { defaultValue: d.settlement_method }) })}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             {d.settlement_status === "pending" && (
                               <Button
                                 variant="ghost"
@@ -968,8 +943,7 @@ export default function FixedAssets() {
                                   setSettleDate(format(new Date(), "yyyy-MM-dd"));
                                 }}
                               >
-                                Record payment
-                              </Button>
+                                {t("fixedAssets.recordPayment")}</Button>
                             )}
                           </TableCell>
                         </TableRow>
@@ -999,16 +973,14 @@ export default function FixedAssets() {
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Capitalization policy</DialogTitle>
+            <DialogTitle>{t("fixedAssets.capitalizationPolicy")}</DialogTitle>
             <DialogDescription>
-              Purchases at or above the threshold are capitalized; anything below goes straight to
-              expense.
-            </DialogDescription>
+              {t("fixedAssets.purchasesAtOrAboveThe")}</DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[70vh] pr-3">
+          <ScrollArea className="max-h-[70vh] pe-3">
             <div className="space-y-4">
               <div className="space-y-1">
-                <Label>Capitalization threshold (per item, excluding VAT)</Label>
+                <Label>{t("fixedAssets.capitalizationThresholdPerItemExcluding")}</Label>
                 <Input
                   type="number"
                   value={thresholdInput}
@@ -1017,30 +989,28 @@ export default function FixedAssets() {
               </div>
               <div className="flex items-center justify-between rounded-md border p-3">
                 <div>
-                  <p className="text-sm font-medium">Auto-expense below threshold</p>
+                  <p className="text-sm font-medium">{t("fixedAssets.autoExpenseBelowThreshold")}</p>
                   <p className="text-xs text-muted-foreground">
-                    Turn off to capitalize every equipment purchase regardless of value.
-                  </p>
+                    {t("fixedAssets.turnOffToCapitalizeEvery")}</p>
                 </div>
                 <Switch checked={autoExpense} onCheckedChange={setAutoExpense} />
               </div>
               <div className="space-y-1">
-                <Label>Default useful life (months)</Label>
+                <Label>{t("fixedAssets.defaultUsefulLifeMonths")}</Label>
                 <Input type="number" value={defaultLife} onChange={(e) => setDefaultLife(e.target.value)} />
               </div>
               <div className="rounded-md border p-3 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium">Automatic monthly depreciation</p>
+                    <p className="text-sm font-medium">{t("fixedAssets.automaticMonthlyDepreciation")}</p>
                     <p className="text-xs text-muted-foreground">
-                      Posts the previous month automatically, per asset class useful life.
-                    </p>
+                      {t("fixedAssets.postsThePreviousMonthAutomatically")}</p>
                   </div>
                   <Switch checked={autoPost} onCheckedChange={setAutoPost} />
                 </div>
                 {autoPost && (
                   <div className="space-y-1">
-                    <Label>Run on day of month</Label>
+                    <Label>{t("fixedAssets.runOnDayOfMonth")}</Label>
                     <Input
                       type="number"
                       min={1}
@@ -1050,16 +1020,15 @@ export default function FixedAssets() {
                       className="w-28"
                     />
                     <p className="text-xs text-muted-foreground">
-                      1–28. The job checks daily and posts the closed month once this day arrives.
-                    </p>
+                      {t("fixedAssets.n128TheJobChecks")}</p>
                   </div>
                 )}
               </div>
               <div className="space-y-1">
-                <Label>Expense account for below-threshold purchases</Label>
+                <Label>{t("fixedAssets.expenseAccountForBelowThreshold")}</Label>
                 <Select value={defaultExpenseAccount} onValueChange={setDefaultExpenseAccount}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select expense account" />
+                    <SelectValue placeholder={t("fixedAssets.selectExpenseAccount")} />
                   </SelectTrigger>
                   <SelectContent className="z-50 bg-popover">
                     {expenseAccounts.map((a: any) => (
@@ -1074,11 +1043,9 @@ export default function FixedAssets() {
           </ScrollArea>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSettingsOpen(false)}>
-              Cancel
-            </Button>
+              {t("fixedAssets.cancel")}</Button>
             <Button onClick={submitSettings} disabled={saveSettings.isPending}>
-              Save policy
-            </Button>
+              {t("fixedAssets.savePolicy")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1087,32 +1054,30 @@ export default function FixedAssets() {
       <Dialog open={purchaseOpen} onOpenChange={setPurchaseOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Record equipment purchase</DialogTitle>
+            <DialogTitle>{t("fixedAssets.recordEquipmentPurchase")}</DialogTitle>
             <DialogDescription>
-              The threshold decides whether this is capitalized or expensed — you can override it per
-              purchase.
-            </DialogDescription>
+              {t("fixedAssets.theThresholdDecidesWhetherThis")}</DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[70vh] pr-3">
+          <ScrollArea className="max-h-[70vh] pe-3">
             <div className="space-y-4">
               <div className="grid md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Item name</Label>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deck oven" />
+                  <Label>{t("fixedAssets.itemName")}</Label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("fixedAssets.deckOven")} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Purchase cost</Label>
+                  <Label>{t("fixedAssets.purchaseCost")}</Label>
                   <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
                 </div>
               </div>
 
               <div className="grid md:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label>VAT rate %</Label>
+                  <Label>{t("fixedAssets.vatRate")}</Label>
                   <Input type="number" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
                 </div>
                 <div className="space-y-1 md:col-span-2">
-                  <Label>Price entered</Label>
+                  <Label>{t("fixedAssets.priceEntered")}</Label>
                   <Select
                     value={vatIncluded ? "inclusive" : "exclusive"}
                     onValueChange={(v) => setVatIncluded(v === "inclusive")}
@@ -1121,8 +1086,8 @@ export default function FixedAssets() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="z-50 bg-popover">
-                      <SelectItem value="inclusive">VAT inclusive</SelectItem>
-                      <SelectItem value="exclusive">VAT exclusive</SelectItem>
+                      <SelectItem value="inclusive">{t("fixedAssets.vatInclusive")}</SelectItem>
+                      <SelectItem value="exclusive">{t("fixedAssets.vatExclusive")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1130,22 +1095,22 @@ export default function FixedAssets() {
 
               <div className="grid md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Asset class</Label>
+                  <Label>{t("fixedAssets.assetClass")}</Label>
                   <Select value={classId} onValueChange={setClassId}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Kitchen Equipment" />
+                      <SelectValue placeholder={t("fixedAssets.kitchenEquipment")} />
                     </SelectTrigger>
                     <SelectContent className="z-50 bg-popover">
                       {classes.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          {c.name} · {c.useful_life_months} months
+                          {t("fixedAssets.classLife", { name: c.name, months: c.useful_life_months })}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Purchase date</Label>
+                  <Label>{t("fixedAssets.purchaseDate")}</Label>
                   <Input
                     type="date"
                     value={purchaseDate}
@@ -1156,15 +1121,15 @@ export default function FixedAssets() {
 
               <div className="grid md:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label>Supplier</Label>
+                  <Label>{t("fixedAssets.supplier")}</Label>
                   <Input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Asset tag</Label>
-                  <Input value={assetTag} onChange={(e) => setAssetTag(e.target.value)} placeholder="KE-014" />
+                  <Label>{t("fixedAssets.assetTag")}</Label>
+                  <Input value={assetTag} onChange={(e) => setAssetTag(e.target.value)} placeholder={t("fixedAssets.ke014")} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Useful life (months)</Label>
+                  <Label>{t("fixedAssets.usefulLifeMonths")}</Label>
                   <Input
                     type="number"
                     value={life}
@@ -1175,13 +1140,13 @@ export default function FixedAssets() {
               </div>
 
               <div className="space-y-1">
-                <Label>Project / cost center</Label>
+                <Label>{t("fixedAssets.projectCostCenter")}</Label>
                 <Select value={projectId} onValueChange={setProjectId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="No project" />
+                    <SelectValue placeholder={t("fixedAssets.noProject")} />
                   </SelectTrigger>
                   <SelectContent className="z-50 bg-popover">
-                    <SelectItem value="none">No project (operations)</SelectItem>
+                    <SelectItem value="none">{t("fixedAssets.noProjectOperations")}</SelectItem>
                     {projectList.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.code} — {p.name}
@@ -1190,30 +1155,29 @@ export default function FixedAssets() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Tagging a project attributes the asset and its ledger entries to that project's spend.
-                </p>
+                  {t("fixedAssets.taggingAProjectAttributesThe")}</p>
               </div>
 
               <div className="grid md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Paid with</Label>
+                  <Label>{t("fixedAssets.paidWith")}</Label>
                   <Select value={funding} onValueChange={(v) => setFunding(v as any)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="z-50 bg-popover">
-                      <SelectItem value="company">Company cash / bank</SelectItem>
-                      <SelectItem value="partner">Partner capital account</SelectItem>
-                      <SelectItem value="credit">On credit (accounts payable)</SelectItem>
+                      <SelectItem value="company">{t("fixedAssets.companyCashBank")}</SelectItem>
+                      <SelectItem value="partner">{t("fixedAssets.partnerCapitalAccount")}</SelectItem>
+                      <SelectItem value="credit">{t("fixedAssets.onCreditAccountsPayable")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 {funding === "company" && (
                   <div className="space-y-1">
-                    <Label>Cash / bank account</Label>
+                    <Label>{t("fixedAssets.cashBankAccount")}</Label>
                     <Select value={paymentAccount} onValueChange={setPaymentAccount}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Cash on Hand" />
+                        <SelectValue placeholder={t("fixedAssets.cashOnHand")} />
                       </SelectTrigger>
                       <SelectContent className="z-50 bg-popover">
                         {cashAccounts.map((a: any) => (
@@ -1227,10 +1191,10 @@ export default function FixedAssets() {
                 )}
                 {funding === "partner" && (
                   <div className="space-y-1">
-                    <Label>Partner account</Label>
+                    <Label>{t("fixedAssets.partnerAccount")}</Label>
                     <Select value={capitalAccount} onValueChange={setCapitalAccount}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select partner" />
+                        <SelectValue placeholder={t("fixedAssets.selectPartner")} />
                       </SelectTrigger>
                       <SelectContent className="z-50 bg-popover">
                         {capitalAccounts.map((c: any) => (
@@ -1246,19 +1210,19 @@ export default function FixedAssets() {
 
               <div className="grid md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Salvage value</Label>
+                  <Label>{t("fixedAssets.salvageValue")}</Label>
                   <Input type="number" value={salvage} onChange={(e) => setSalvage(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Treatment</Label>
+                  <Label>{t("fixedAssets.treatment")}</Label>
                   <Select value={override} onValueChange={(v) => setOverride(v as any)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="z-50 bg-popover">
-                      <SelectItem value="auto">Automatic (use threshold)</SelectItem>
-                      <SelectItem value="capitalize">Force capitalize</SelectItem>
-                      <SelectItem value="expense">Force expense</SelectItem>
+                      <SelectItem value="auto">{t("fixedAssets.automaticUseThreshold")}</SelectItem>
+                      <SelectItem value="capitalize">{t("fixedAssets.forceCapitalize")}</SelectItem>
+                      <SelectItem value="expense">{t("fixedAssets.forceExpense")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1266,10 +1230,10 @@ export default function FixedAssets() {
 
               {!willCapitalize && override === "auto" && (
                 <div className="space-y-1">
-                  <Label>Expense account (optional override)</Label>
+                  <Label>{t("fixedAssets.expenseAccountOptionalOverride")}</Label>
                   <Select value={expenseAccount} onValueChange={setExpenseAccount}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Default below-threshold account" />
+                      <SelectValue placeholder={t("fixedAssets.defaultBelowThresholdAccount")} />
                     </SelectTrigger>
                     <SelectContent className="z-50 bg-popover">
                       {expenseAccounts.map((a: any) => (
@@ -1283,7 +1247,7 @@ export default function FixedAssets() {
               )}
 
               <div className="space-y-1">
-                <Label>Notes</Label>
+                <Label>{t("fixedAssets.notes")}</Label>
                 <Textarea
                   value={purchaseNotes}
                   onChange={(e) => setPurchaseNotes(e.target.value)}
@@ -1294,41 +1258,41 @@ export default function FixedAssets() {
               <div className="rounded-md border p-3 space-y-1 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">
-                    {willCapitalize ? "Will be capitalized" : "Will be expensed"}
+                    {willCapitalize ? t("fixedAssets.willBeCapitalized") : t("fixedAssets.willBeExpensed")}
                   </span>
                   <Badge variant={willCapitalize ? "default" : "secondary"}>
-                    threshold {money(threshold)}
+                    {t("fixedAssets.thresholdBadge", { amount: money(threshold) })}
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Net {money(netCost)} · Input VAT {money(vatAmount)}
+                  {t("fixedAssets.netAndVat", { net: money(netCost), vat: money(vatAmount) })}
                   {willCapitalize
-                    ? ` · depreciated over ${effectiveLife} months (${money(
-                        Math.round(((netCost - (Number(salvage) || 0)) / Math.max(effectiveLife, 1)) * 100) /
-                          100,
-                      )} / month)`
-                    : " · no depreciation, full charge to P&L this period"}
+                    ? t("fixedAssets.depreciatedOver", {
+                        months: effectiveLife,
+                        perMonth: money(Math.round(((netCost - (Number(salvage) || 0)) / Math.max(effectiveLife, 1)) * 100) / 100),
+                      })
+                    : t("fixedAssets.noDepreciationFullChargeTo")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Posting: DR {willCapitalize ? selectedClass?.name ?? "asset" : "expense"} {money(netCost)}
-                  {vatAmount > 0 ? ` · DR Input VAT ${money(vatAmount)}` : ""} · CR{" "}
-                  {funding === "credit"
-                    ? "Accounts payable"
-                    : funding === "partner"
-                      ? "Partner capital"
-                      : "cash / bank"}{" "}
-                  {money(netCost + vatAmount)}
+                  {t("fixedAssets.postingDr", { account: willCapitalize ? selectedClass?.name ?? t("fixedAssets.asset2") : t("fixedAssets.expense"), amount: money(netCost) })}
+                  {vatAmount > 0 ? t("fixedAssets.postingDrVat", { amount: money(vatAmount) }) : ""}
+                  {t("fixedAssets.postingCr", {
+                    account: funding === "credit"
+                      ? t("fixedAssets.accountsPayable")
+                      : funding === "partner"
+                        ? t("fixedAssets.partnerCapital")
+                        : t("fixedAssets.cashBank"),
+                    amount: money(netCost + vatAmount),
+                  })}
                 </p>
               </div>
             </div>
           </ScrollArea>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPurchaseOpen(false)}>
-              Cancel
-            </Button>
+              {t("fixedAssets.cancel")}</Button>
             <Button onClick={submitPurchase} disabled={recordPurchase.isPending}>
-              Record purchase
-            </Button>
+              {t("fixedAssets.recordPurchase")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1337,42 +1301,43 @@ export default function FixedAssets() {
       <Dialog open={!!disposeId} onOpenChange={(o) => !o && setDisposeId(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Dispose or write off asset</DialogTitle>
+            <DialogTitle>{t("fixedAssets.disposeOrWriteOffAsset")}</DialogTitle>
             <DialogDescription>
-              Removes cost and accumulated depreciation from the books and records the gain or loss.
-            </DialogDescription>
+              {t("fixedAssets.removesCostAndAccumulatedDepreciation")}</DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[70vh] pr-3">
+          <ScrollArea className="max-h-[70vh] pe-3">
           <div className="space-y-4">
             {disposingAsset && (
               <div className="rounded-md border p-3 text-sm">
                 <p className="font-medium">{disposingAsset.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  Cost {money(Number(disposingAsset.cost))} · Accumulated{" "}
-                  {money(Number(disposingAsset.accumulated_depreciation))} · Net book value{" "}
-                  {money(disposingAsset.netBookValue)}
+                  {t("fixedAssets.disposalSummary", {
+                    cost: money(Number(disposingAsset.cost)),
+                    accumulated: money(Number(disposingAsset.accumulated_depreciation)),
+                    nbv: money(disposingAsset.netBookValue),
+                  })}
                 </p>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Reason</Label>
+                <Label>{t("fixedAssets.reason")}</Label>
                 <Select value={disposalType} onValueChange={(v) => setDisposalType(v as DisposalType)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="z-50 bg-popover">
-                    <SelectItem value="sale">Sold</SelectItem>
-                    <SelectItem value="trade_in">Traded in</SelectItem>
-                    <SelectItem value="scrap">Scrapped</SelectItem>
-                    <SelectItem value="write_off">Written off (damaged / obsolete)</SelectItem>
-                    <SelectItem value="theft">Lost or stolen</SelectItem>
-                    <SelectItem value="donation">Donated</SelectItem>
+                    <SelectItem value="sale">{t("fixedAssets.sold")}</SelectItem>
+                    <SelectItem value="trade_in">{t("fixedAssets.tradedIn")}</SelectItem>
+                    <SelectItem value="scrap">{t("fixedAssets.scrapped")}</SelectItem>
+                    <SelectItem value="write_off">{t("fixedAssets.writtenOffDamagedObsolete")}</SelectItem>
+                    <SelectItem value="theft">{t("fixedAssets.lostOrStolen")}</SelectItem>
+                    <SelectItem value="donation">{t("fixedAssets.donated")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Disposal date</Label>
+                <Label>{t("fixedAssets.disposalDate")}</Label>
                 <Input
                   type="date"
                   value={disposalDate}
@@ -1385,11 +1350,11 @@ export default function FixedAssets() {
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label>Sale amount (excl. VAT)</Label>
+                    <Label>{t("fixedAssets.saleAmountExclVat")}</Label>
                     <Input type="number" value={proceeds} onChange={(e) => setProceeds(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Output VAT</Label>
+                    <Label>{t("fixedAssets.outputVat")}</Label>
                     <Input
                       type="number"
                       value={disposalVat}
@@ -1399,30 +1364,28 @@ export default function FixedAssets() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label>Buyer / counterparty</Label>
+                    <Label>{t("fixedAssets.buyerCounterparty")}</Label>
                     <Input
                       value={counterparty}
                       onChange={(e) => setCounterparty(e.target.value)}
-                      placeholder="Who bought it"
+                      placeholder={t("fixedAssets.whoBoughtIt")}
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Invoice / reference</Label>
+                    <Label>{t("fixedAssets.invoiceReference")}</Label>
                     <Input value={disposalRef} onChange={(e) => setDisposalRef(e.target.value)} />
                   </div>
                 </div>
               </>
             ) : (
               <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
-                No proceeds are recorded for this reason. The full remaining net book value is posted
-                as a write-off loss (6965 Asset Write-off &amp; Shrinkage Loss).
-              </div>
+                {t("fixedAssets.noProceedsAreRecordedFor")}</div>
             )}
 
             {disposalProceeds > 0 && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Settled by</Label>
+                  <Label>{t("fixedAssets.settledBy")}</Label>
                   <Select
                     value={settlementMethod}
                     onValueChange={(v) => setSettlementMethod(v as SettlementMethod)}
@@ -1431,18 +1394,18 @@ export default function FixedAssets() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="z-50 bg-popover">
-                      <SelectItem value="cash">Cash received</SelectItem>
-                      <SelectItem value="bank">Bank transfer received</SelectItem>
-                      <SelectItem value="receivable">On account (unpaid)</SelectItem>
+                      <SelectItem value="cash">{t("fixedAssets.cashReceived")}</SelectItem>
+                      <SelectItem value="bank">{t("fixedAssets.bankTransferReceived")}</SelectItem>
+                      <SelectItem value="receivable">{t("fixedAssets.onAccountUnpaid")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 {settlementMethod !== "receivable" && (
                   <div className="space-y-1">
-                    <Label>Received into</Label>
+                    <Label>{t("fixedAssets.receivedInto")}</Label>
                     <Select value={proceedsAccount} onValueChange={setProceedsAccount}>
                       <SelectTrigger>
-                        <SelectValue placeholder={settlementMethod === "bank" ? "Bank Account" : "Cash on Hand"} />
+                        <SelectValue placeholder={settlementMethod === "bank" ? t("fixedAssets.bankAccount") : t("fixedAssets.cashOnHand")} />
                       </SelectTrigger>
                       <SelectContent className="z-50 bg-popover">
                         {cashAccounts.map((a: any) => (
@@ -1458,7 +1421,7 @@ export default function FixedAssets() {
             )}
 
             <div className="space-y-1">
-              <Label>Notes</Label>
+              <Label>{t("fixedAssets.notes")}</Label>
               <Textarea
                 value={disposalNotes}
                 onChange={(e) => setDisposalNotes(e.target.value)}
@@ -1468,29 +1431,30 @@ export default function FixedAssets() {
 
             {disposingAsset && (
               <div className="rounded-md bg-muted/50 p-3 text-xs space-y-1">
-                <p className="font-medium">Ledger preview</p>
+                <p className="font-medium">{t("fixedAssets.ledgerPreview")}</p>
                 <p>
-                  DR accumulated depreciation {money(Number(disposingAsset.accumulated_depreciation))}
+                  {t("fixedAssets.previewDrAccumulated", { amount: money(Number(disposingAsset.accumulated_depreciation)) })}
                 </p>
                 {disposalProceeds + (Number(disposalVat) || 0) > 0 && (
                   <p>
-                    DR{" "}
-                    {settlementMethod === "receivable"
-                      ? "Asset Disposal Receivable"
-                      : settlementMethod === "bank"
-                        ? "Bank"
-                        : "Cash"}{" "}
-                    {money(disposalProceeds + (isSaleDisposal ? Number(disposalVat) || 0 : 0))}
+                    {t("fixedAssets.previewDr", {
+                      account: settlementMethod === "receivable"
+                        ? t("fixedAssets.assetDisposalReceivable")
+                        : settlementMethod === "bank"
+                          ? t("fixedAssets.bank")
+                          : t("fixedAssets.cash"),
+                      amount: money(disposalProceeds + (isSaleDisposal ? Number(disposalVat) || 0 : 0)),
+                    })}
                   </p>
                 )}
                 {isSaleDisposal && Number(disposalVat) > 0 && (
-                  <p>CR VAT payable {money(Number(disposalVat))}</p>
+                  <p>{t("fixedAssets.previewCrVat", { amount: money(Number(disposalVat)) })}</p>
                 )}
-                <p>CR asset cost {money(Number(disposingAsset.cost))}</p>
+                <p>{t("fixedAssets.previewCrCost", { amount: money(Number(disposingAsset.cost)) })}</p>
                 <p className={disposalProceeds - disposingAsset.netBookValue < 0 ? "text-destructive" : "text-primary"}>
                   {disposalProceeds - disposingAsset.netBookValue >= 0
-                    ? `CR gain on disposal ${money(disposalProceeds - disposingAsset.netBookValue)}`
-                    : `DR ${isSaleDisposal ? "loss on disposal" : "write-off loss"} ${money(disposingAsset.netBookValue - disposalProceeds)}`}
+                    ? t("fixedAssets.previewCrGain", { amount: money(disposalProceeds - disposingAsset.netBookValue) })
+                    : t(isSaleDisposal ? "fixedAssets.previewDrLoss" : "fixedAssets.previewDrWriteOff", { amount: money(disposingAsset.netBookValue - disposalProceeds) })}
                 </p>
               </div>
             )}
@@ -1498,11 +1462,9 @@ export default function FixedAssets() {
           </ScrollArea>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDisposeId(null)}>
-              Cancel
-            </Button>
+              {t("fixedAssets.cancel")}</Button>
             <Button onClick={submitDisposal} disabled={disposeAsset.isPending}>
-              Post disposal
-            </Button>
+              {t("fixedAssets.postDisposal")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1511,32 +1473,33 @@ export default function FixedAssets() {
       <Dialog open={!!settleId} onOpenChange={(o) => !o && setSettleId(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Record disposal payment</DialogTitle>
+            <DialogTitle>{t("fixedAssets.recordDisposalPayment")}</DialogTitle>
             <DialogDescription>
-              Clears the asset disposal receivable and books the money received.
-            </DialogDescription>
+              {t("fixedAssets.clearsTheAssetDisposalReceivable")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             {settlingDisposal && (
               <div className="rounded-md border p-3 text-sm">
                 <p className="font-medium">
-                  {summaries.find((s) => s.id === settlingDisposal.asset_id)?.name ?? "Asset"}
+                  {summaries.find((s) => s.id === settlingDisposal.asset_id)?.name ?? t("fixedAssets.asset")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {settlingDisposal.counterparty_name ?? "Buyer"} · outstanding{" "}
-                  {money(Number(settlingDisposal.proceeds) + Number(settlingDisposal.vat_amount))}
+                  {t("fixedAssets.settleSummary", {
+                    buyer: settlingDisposal.counterparty_name ?? t("fixedAssets.buyer"),
+                    amount: money(Number(settlingDisposal.proceeds) + Number(settlingDisposal.vat_amount)),
+                  })}
                 </p>
               </div>
             )}
             <div className="space-y-1">
-              <Label>Payment date</Label>
+              <Label>{t("fixedAssets.paymentDate")}</Label>
               <Input type="date" value={settleDate} onChange={(e) => setSettleDate(e.target.value)} />
             </div>
               <div className="space-y-1">
-              <Label>Received into</Label>
+              <Label>{t("fixedAssets.receivedInto")}</Label>
               <Select value={settleAccount} onValueChange={setSettleAccount}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Cash on Hand" />
+                    <SelectValue placeholder={t("fixedAssets.cashOnHand")} />
                   </SelectTrigger>
                   <SelectContent className="z-50 bg-popover">
                     {cashAccounts.map((a: any) => (
@@ -1550,11 +1513,9 @@ export default function FixedAssets() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSettleId(null)}>
-              Cancel
-            </Button>
+              {t("fixedAssets.cancel")}</Button>
             <Button onClick={submitSettlement} disabled={settleDisposal.isPending}>
-              Post settlement
-            </Button>
+              {t("fixedAssets.postSettlement")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

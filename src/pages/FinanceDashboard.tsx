@@ -32,9 +32,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { useMonthlyPL } from "@/hooks/useProfitLoss";
+import { useProfitLossReport } from "@/hooks/useProfitLossReport";
+import { consolidateProfitLoss, notYetBooked } from "@/lib/profitLossTotals";
+import { getCloseChecklist } from "@/lib/api/close";
 import { useCurrency } from "@/hooks/useCurrency";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
+import { accountTypeTotals } from "@/lib/naturalBalance";
 import { LockedFeatureScreen } from "@/components/LockedFeatureScreen";
 import { useBranch } from "@/contexts/BranchContext";
 import {
@@ -44,7 +47,6 @@ import {
 } from "@/components/filters/BranchDateRangeFilter";
 import { usePersistedBranchDateFilter } from "@/hooks/usePersistedBranchDateFilter";
 import { TrialBalanceWidget } from "@/components/finance/TrialBalanceWidget";
-import { SupplierScopeSelector } from "@/components/filters/SupplierScopeSelector";
 import { toast } from "sonner";
 
 const ACCOUNT_TYPE_LABEL: Record<string, string> = {
@@ -61,7 +63,7 @@ const ACCOUNT_TYPE_ORDER = ["asset", "liability", "equity", "revenue", "cogs", "
 export default function FinanceDashboard() {
   const { t } = useTranslation();
   const { tenant, restaurant, hasFeature, loading } = useAuth();
-  const { format: fmt } = useCurrency();
+  const { format: fmt, convert, displayCurrency } = useCurrency();
   const { activeBranchId, pinnedBranchId, isAllBranches, setActiveBranchId } = useBranch();
 
   const {
@@ -96,8 +98,6 @@ export default function FinanceDashboard() {
   // Hooks expect either a concrete branch id, or null for "all branches"
   const branchKey = filterBranchId && filterBranchId !== "all" ? filterBranchId : null;
 
-  // Anchor P&L to the start of the selected range (or today as fallback).
-  const referenceDate = range?.from ?? new Date();
   const rangeFrom = range?.from ?? null;
   const rangeTo = range?.to ?? null;
   const periodLabel =
@@ -105,44 +105,50 @@ export default function FinanceDashboard() {
       ? `${format(rangeFrom, "MMM d, yyyy")} – ${format(rangeTo, "MMM d, yyyy")}`
       : format(new Date(), "MMMM yyyy");
 
-  const [supplierScope, setSupplierScope] = useState<string>("all");
-  const supplierKey = supplierScope !== "all" ? supplierScope : null;
+  // KPIs come from the ledger P&L for the selected range, the same figures as /reports/profit-loss.
+  const fromStr = rangeFrom ? format(rangeFrom, "yyyy-MM-dd") : null;
+  const toStr = rangeTo ? format(rangeTo, "yyyy-MM-dd") : null;
+  const { groups: plGroups, isLoading: plQueryLoading } = useProfitLossReport(fromStr ?? "", toStr ?? "", branchKey);
+  const plLoading = !!fromStr && plQueryLoading;
+  const pl = useMemo(() => (fromStr && toStr && !plQueryLoading ? consolidateProfitLoss(plGroups, convert) : null), [fromStr, toStr, plQueryLoading, plGroups, convert]);
+  const profitLossUrl = `/reports/profit-loss?${new URLSearchParams({ from: fromStr ?? "", to: toStr ?? "", branch: branchKey ?? "all" })}`;
+  const inBooksAmount = (n: number) => fmt(n, { fromCurrency: displayCurrency });
 
-  const { current: pl, isLoading: plLoading } = useMonthlyPL(referenceDate, branchKey, supplierKey);
+  // Sales recorded at the POS that are not in the books yet, for the fiscal month the range ends in.
+  const checklistMonth = rangeTo ? format(rangeTo, "yyyy-MM") : null;
+  const { data: checklist } = useQuery({
+    queryKey: ["finance-dashboard-not-booked", restaurant?.id, checklistMonth, branchKey],
+    enabled: !!restaurant?.id && !!checklistMonth,
+    queryFn: () => getCloseChecklist({ restaurantId: restaurant!.id, month: checklistMonth!, branch: branchKey }),
+    staleTime: 1000 * 60 * 2,
+  });
+  const notBooked = checklist ? notYetBooked(checklist.checks) : 0;
 
   const exportPLCsv = () => {
     if (!pl) return;
+    const csv = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const lines: string[] = [];
-    lines.push(`P&L,${tenant?.name ?? ""}`);
-    lines.push(`Period,${periodLabel}`);
+    lines.push(`P&L (ledger),${csv(tenant?.name ?? "")}`);
+    lines.push(`Period,${fromStr ?? ""} to ${toStr ?? ""}`);
     lines.push(`Branch,${branchKey ? branchKey : "All branches"}`);
-    lines.push(`Supplier scope,${supplierScope === "all" ? "All suppliers" : supplierScope === "none" ? "No supplier" : supplierScope}`);
+    lines.push(`Currency,${displayCurrency}`);
     lines.push("");
-    lines.push("Section,Item,Amount");
-    lines.push(`Revenue,Gross Sales,${pl.revenue.grossSales.toFixed(2)}`);
-    lines.push(`Revenue,Discounts,${pl.revenue.discounts.toFixed(2)}`);
-    lines.push(`Revenue,Refunds,${pl.revenue.refunds.toFixed(2)}`);
-    lines.push(`Revenue,Net Sales,${pl.revenue.netSales.toFixed(2)}`);
-    lines.push(`COGS,Food Cost,${pl.cogs.foodCost.toFixed(2)}`);
-    lines.push(`COGS,Beverage Cost,${pl.cogs.beverageCost.toFixed(2)}`);
-    lines.push(`COGS,Total COGS,${pl.cogs.totalCOGS.toFixed(2)}`);
-    lines.push(`Gross Profit,Gross Profit,${pl.grossProfit.toFixed(2)}`);
-    lines.push(`Operating,Labor,${pl.operatingExpenses.laborCost.toFixed(2)}`);
-    for (const o of pl.operatingExpenses.overhead) {
-      lines.push(`Operating,Overhead - ${o.name.replace(/,/g, " ")},${o.amount.toFixed(2)}`);
+    lines.push("Section,Code,Account,Amount");
+    for (const group of plGroups) {
+      for (const line of group.lines) {
+        lines.push(`${line.section},${line.code},${csv(line.name)},${convert(line.amount, group.currencyCode).toFixed(2)}`);
+      }
     }
-    lines.push(`Operating,Total Overhead,${pl.operatingExpenses.totalOverhead.toFixed(2)}`);
-    lines.push(`Operating,Other Expenses,${pl.operatingExpenses.otherExpenses.toFixed(2)}`);
-    lines.push(`Operating,Total Operating,${pl.operatingExpenses.totalOperating.toFixed(2)}`);
-    lines.push(`Profit,Operating Profit,${pl.operatingProfit.toFixed(2)}`);
-    lines.push(`Profit,Net Income,${pl.netIncome.toFixed(2)}`);
+    lines.push(`Total,,Revenue,${pl.revenue.toFixed(2)}`);
+    lines.push(`Total,,COGS,${pl.cogs.toFixed(2)}`);
+    lines.push(`Total,,Gross profit,${pl.grossProfit.toFixed(2)}`);
+    lines.push(`Total,,Expenses,${pl.expenses.toFixed(2)}`);
+    lines.push(`Total,,Net income,${pl.netProfit.toFixed(2)}`);
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pnl_${branchKey ?? "all"}_${
-      rangeFrom ? format(rangeFrom, "yyyy-MM-dd") : "x"
-    }_${rangeTo ? format(rangeTo, "yyyy-MM-dd") : "x"}.csv`;
+    a.download = `pnl_${branchKey ?? "all"}_${fromStr ?? "x"}_${toStr ?? "x"}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success("P&L exported");
@@ -153,7 +159,7 @@ export default function FinanceDashboard() {
     queryKey: ["finance-dashboard-coa", tenant?.id],
     enabled: !!tenant?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("chart_of_accounts")
         .select("id, account_code, account_name, account_type, balance, is_active")
         .eq("tenant_id", tenant!.id)
@@ -175,7 +181,7 @@ export default function FinanceDashboard() {
       let page = 0;
       const all: Array<{ account_id: string; debit: number | null; credit: number | null }> = [];
       while (true) {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("account_transactions")
           .select("account_id, debit, credit")
           .eq("tenant_id", tenant!.id)
@@ -194,26 +200,10 @@ export default function FinanceDashboard() {
     staleTime: 1000 * 60 * 2,
   });
 
-  const accountTypeTotals = useMemo(() => {
-    const totals: Record<string, number> = {};
-    if (branchKey) {
-      const typeById = new Map<string, string>();
-      (coa ?? []).forEach((a) => typeById.set(a.id, a.account_type));
-      (branchBalances ?? []).forEach((t) => {
-        const type = typeById.get(t.account_id);
-        if (!type) return;
-        const normalDebit = type === "asset" || type === "expense" || type === "cogs";
-        const d = Number(t.debit ?? 0);
-        const c = Number(t.credit ?? 0);
-        totals[type] = (totals[type] ?? 0) + (normalDebit ? d - c : c - d);
-      });
-      return totals;
-    }
-    (coa ?? []).forEach((a) => {
-      totals[a.account_type] = (totals[a.account_type] ?? 0) + Number(a.balance ?? 0);
-    });
-    return totals;
-  }, [coa, branchKey, branchBalances]);
+  const typeTotals = useMemo(
+    () => accountTypeTotals(coa ?? [], branchKey ? branchBalances ?? [] : undefined),
+    [coa, branchKey, branchBalances],
+  );
 
   // Recent journal entries (last 10 non-voided account transactions)
   const { data: recentTx, isLoading: txLoading } = useQuery({
@@ -226,7 +216,7 @@ export default function FinanceDashboard() {
     ],
     enabled: !!tenant?.id && !!rangeFrom && !!rangeTo,
     queryFn: async () => {
-      let q = supabase
+      let q = db
         .from("account_transactions")
         .select("id, transaction_date, debit, credit, description, reference_type, account_id")
         .eq("tenant_id", tenant!.id)
@@ -263,7 +253,7 @@ export default function FinanceDashboard() {
     ],
     enabled: !!restaurant?.id && !!rangeFrom && !!rangeTo,
     queryFn: async () => {
-      let q = supabase
+      let q = db
         .from("expenses")
         .select("id, amount, description, expense_date, status, payment_method, category_id, branch_id")
         .eq("restaurant_id", restaurant!.id)
@@ -324,11 +314,6 @@ export default function FinanceDashboard() {
             dateRange={customRange}
             onDateRangeChange={setCustomRange}
           />
-          <SupplierScopeSelector
-            value={supplierScope}
-            onChange={setSupplierScope}
-            className="h-9 w-[170px]"
-          />
           <Button
             variant="outline"
             size="sm"
@@ -356,35 +341,25 @@ export default function FinanceDashboard() {
           </Button>
         </div>
 
-        {/* KPI Cards */}
+        {/* KPI Cards: from the ledger P&L, the same figures as /reports/profit-loss */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard
             label={t("finance.kpi.netSales")}
-            value={pl?.revenue.netSales}
+            value={pl?.revenue}
             loading={plLoading}
             icon={Receipt}
             tone="primary"
-            formatter={fmt}
-            tooltip={
-              <>
-                Revenue from recorded sales for the selected branch and date range,
-                net of returns and discounts.
-              </>
-            }
+            formatter={inBooksAmount}
+            tooltip={t("finance.kpiLedger.netSales")}
           />
           <KpiCard
             label={t("finance.kpi.totalCogs")}
-            value={pl?.cogs.totalCOGS}
+            value={pl?.cogs}
             loading={plLoading}
             icon={TrendingDown}
             tone="warning"
-            formatter={fmt}
-            tooltip={
-              <>
-                Cost of goods sold from branch-filtered inventory consumption,
-                purchases, recipes, and waste for the selected period.
-              </>
-            }
+            formatter={inBooksAmount}
+            tooltip={t("finance.kpiLedger.cogs")}
           />
           <KpiCard
             label={t("finance.kpi.grossProfit")}
@@ -393,29 +368,36 @@ export default function FinanceDashboard() {
             loading={plLoading}
             icon={TrendingUp}
             tone="emerald"
-            formatter={fmt}
-            tooltip={
-              <>
-                Net Sales minus Total COGS. Margin is calculated as a percentage
-                of Net Sales for the selected branch and period.
-              </>
-            }
+            formatter={inBooksAmount}
+            tooltip={t("finance.kpiLedger.grossProfit")}
           />
           <KpiCard
             label={t("finance.kpi.netIncome")}
-            value={pl?.netIncome}
+            value={pl?.netProfit}
             subValue={pl ? t("finance.kpi.margin", { value: pl.netMargin.toFixed(1) }) : undefined}
             loading={plLoading}
             icon={CircleDollarSign}
-            tone={pl && pl.netIncome >= 0 ? "emerald" : "destructive"}
-            formatter={fmt}
-            tooltip={
-              <>
-                Gross Profit minus operating expenses, overheads, payroll, and
-                other costs for the selected branch and date range.
-              </>
-            }
+            tone={pl && pl.netProfit >= 0 ? "emerald" : "destructive"}
+            formatter={inBooksAmount}
+            tooltip={t("finance.kpiLedger.netIncome")}
           />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-muted-foreground">
+            {notBooked > 0.005 ? (
+              <>
+                {t("finance.notBooked", { amount: fmt(notBooked) })}{" "}
+                <Link to={`/accounting/close?month=${checklistMonth}`} className="text-primary underline underline-offset-2">
+                  {t("finance.notBookedLink")}
+                </Link>
+              </>
+            ) : (
+              t("finance.fromLedger")
+            )}
+          </span>
+          <Link to={profitLossUrl} className="text-primary underline underline-offset-2">
+            {t("finance.openProfitLoss")}
+          </Link>
         </div>
 
         {/* Account Balances + Quick Links */}
@@ -434,9 +416,12 @@ export default function FinanceDashboard() {
             </CardHeader>
             <CardContent>
               {coaLoading || (branchKey && branchBalancesLoading) ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <Skeleton key={i} className="h-20 rounded-lg" />
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3" aria-busy="true">
+                  {ACCOUNT_TYPE_ORDER.map((type) => (
+                    <div key={type} className="rounded-lg border bg-muted/30 p-3 flex flex-col gap-1">
+                      <span className="text-xs text-muted-foreground uppercase tracking-wide">{ACCOUNT_TYPE_LABEL[type]}</span>
+                      <Skeleton className="h-7 w-24" />
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -450,7 +435,7 @@ export default function FinanceDashboard() {
                         {ACCOUNT_TYPE_LABEL[type]}
                       </span>
                       <span className="text-lg font-semibold tabular-nums">
-                        {fmt(accountTypeTotals[type] ?? 0)}
+                        {fmt(typeTotals[type] ?? 0)}
                       </span>
                     </div>
                   ))}
@@ -466,7 +451,7 @@ export default function FinanceDashboard() {
             </CardHeader>
             <CardContent className="grid gap-2">
               <QuickLink to="/accounting" icon={BookOpen} label="Chart of Accounts & Ledger" />
-              <QuickLink to="/reports" icon={FileText} label="Profit & Loss Reports" />
+              <QuickLink to="/reports/profit-loss" icon={FileText} label={t("app.profitLoss.title")} />
               <QuickLink to="/reports/trial-balance" icon={Scale} label="Trial Balance" />
               <QuickLink to="/reports/balance-sheet" icon={BookOpenCheck} label={t("app.balanceSheet.title")} />
               <QuickLink to="/reports/ap-aging" icon={Layers} label="Accounts Payable Aging" />

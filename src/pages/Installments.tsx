@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import {
   AlertTriangle,
@@ -50,7 +51,7 @@ import { Switch } from "@/components/ui/switch";
 import { BranchScopeSelector } from "@/components/branches/BranchScopeSelector";
 import { useBranch } from "@/contexts/BranchContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { InvoiceImageUploader } from "@/components/inventory/InvoiceImageUploader";
 import { useFixedAssets } from "@/hooks/useFixedAssets";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -91,6 +92,7 @@ const FREQUENCIES: { value: InstallmentFrequency; label: string }[] = [
 const today = () => format(new Date(), "yyyy-MM-dd");
 
 export default function Installments() {
+  const { t } = useTranslation();
   const { branches, activeBranchId, pinnedBranchId } = useBranch();
   const scopedBranchId = pinnedBranchId ?? activeBranchId ?? null;
   const { restaurant } = useAuth();
@@ -103,7 +105,7 @@ export default function Installments() {
     useInstallmentPlans({ branchId: scopedBranchId });
 
   const branchName = (id: string | null | undefined) =>
-    id ? branches.find((b) => b.id === id)?.name ?? "Unknown branch" : "All branches";
+    id ? branches.find((b) => b.id === id)?.name ?? t("installments.unknownBranch") : t("installments.allBranches");
 
   /** Fixed assets + expense accounts are valid purchase targets. */
   const targetAccounts = useMemo(
@@ -173,7 +175,7 @@ export default function Installments() {
 
   const submitPlan = async () => {
     if (!description.trim() || !targetAccount || !(Number(cashPrice) > 0) || !(Number(count) > 0)) {
-      toast.error("Description, account, cash price and number of installments are required");
+      toast.error(t("installments.toast.required"));
       return;
     }
     try {
@@ -199,8 +201,8 @@ export default function Installments() {
       });
       toast.success(
         assetClassId === "none"
-          ? "Installment purchase recorded — asset, recoverable VAT and finance charges split; cash untouched"
-          : "Installment purchase recorded and added to the Fixed Asset Register — depreciation starts from the purchase date",
+          ? t("installments.toast.recorded")
+          : t("installments.toast.recordedAsset"),
       );
       setPlanOpen(false);
       setDescription("");
@@ -212,7 +214,7 @@ export default function Installments() {
       setAssetClassId("none");
       setAssetTag("");
     } catch (e: any) {
-      toast.error(e.message ?? "Could not record the installment purchase");
+      toast.error(e.message || t("installments.toast.recordFailed"));
     }
   };
 
@@ -230,7 +232,7 @@ export default function Installments() {
     if (!row) return;
     setPayTarget({
       id: row.id,
-      label: `${plan.description} — installment ${row.installment_no}/${plan.installment_count}`,
+      label: t("installments.payTarget", { description: plan.description, no: row.installment_no, count: plan.installment_count }),
       amount: Number(row.amount),
     });
     setPayDate(today());
@@ -244,11 +246,11 @@ export default function Installments() {
   const submitPay = async () => {
     if (!payTarget) return;
     if (funding === "company" && !payAccount) {
-      toast.error("Select the cash or bank account that funded this installment");
+      toast.error(t("installments.toast.accountRequired"));
       return;
     }
     if (funding === "partner" && !capitalAccount) {
-      toast.error("Select the partner capital account that funded this installment");
+      toast.error(t("installments.toast.partnerRequired"));
       return;
     }
     try {
@@ -260,10 +262,10 @@ export default function Installments() {
         capitalAccountId: funding === "partner" ? capitalAccount : null,
         referenceNumber: payRef.trim() || null,
       });
-      toast.success("Installment settled — BNPL payable reduced");
+      toast.success(t("installments.toast.settled"));
       setPayOpen(false);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not settle the installment");
+      toast.error(e.message || t("installments.toast.settleFailed"));
     }
   };
 
@@ -272,9 +274,9 @@ export default function Installments() {
     if (reason === null) return;
     try {
       await voidPayment.mutateAsync({ installmentId, reason: reason.trim() || null });
-      toast.success("Payment reversed — a reversal journal entry was posted");
+      toast.success(t("installments.toast.reversed"));
     } catch (e: any) {
-      toast.error(e.message ?? "Could not reverse the payment");
+      toast.error(e.message || t("installments.toast.reverseFailed"));
     }
   };
 
@@ -335,10 +337,10 @@ export default function Installments() {
         frequency: editFrequency,
         financeCharge: revisedFinanceCharge,
       });
-      toast.success("Finance charge and schedule updated");
+      toast.success(t("installments.toast.scheduleUpdated"));
       setEditPlan(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not update the schedule");
+      toast.error(e.message || t("installments.toast.scheduleFailed"));
     }
   };
 
@@ -369,10 +371,10 @@ export default function Installments() {
         assetClassId: detailsClass === "none" ? null : detailsClass,
         assetTag: detailsTag.trim() || null,
       });
-      toast.success("Installment purchase updated");
+      toast.success(t("installments.toast.updated"));
       setDetailsPlan(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not update the installment purchase");
+      toast.error(e.message || t("installments.toast.updateFailed"));
     }
   };
 
@@ -413,40 +415,37 @@ export default function Installments() {
   return (
     <div className="container mx-auto max-w-7xl py-5 md:py-7 space-y-5 md:space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3 min-h-[56px]">
-          <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">Installment Purchases (BNPL)</h1>
+          <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">{t("installments.installmentPurchasesBnpl")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Equipment bought on Tabby, Tamara or bank plans — booked as an asset with a payable, never as cash.
-          </p>
+            {t("installments.equipmentBoughtOnTabbyTamara")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BranchScopeSelector hint="Plans and installments follow this branch" />
+          <BranchScopeSelector hint={t("installments.branchHint")} />
           <Button variant="outline" onClick={exportSchedule} disabled={summaries.length === 0}>
-            <Download className="h-4 w-4 mr-2" />
-            Export
-          </Button>
+            <Download className="h-4 w-4 me-2" />
+            {t("installments.export")}</Button>
           <Button onClick={() => setPlanOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            New installment purchase
-          </Button>
+            <Plus className="h-4 w-4 me-2" />
+            {t("installments.newInstallmentPurchase")}</Button>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Total financed</CardDescription>
+            <CardDescription>{t("installments.totalFinanced")}</CardDescription>
             <CardTitle className="text-base font-medium">{money(totals.financed)}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Paid to date</CardDescription>
+            <CardDescription>{t("installments.paidToDate")}</CardDescription>
             <CardTitle className="text-base font-medium">{money(totals.paid)}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-3">
-            <CardDescription>Outstanding (2450)</CardDescription>
+            <CardDescription>{t("installments.outstanding2450")}</CardDescription>
             <CardTitle className="text-base font-medium">{money(totals.outstanding)}</CardTitle>
           </CardHeader>
         </Card>
@@ -454,7 +453,7 @@ export default function Installments() {
           <CardHeader className="pb-3">
             <CardDescription className="flex items-center gap-1">
               {totals.overdue > 0 && <AlertTriangle className="h-3.5 w-3.5 text-destructive" />}
-              Overdue
+              {t("installments.overdueTotal")}
             </CardDescription>
             <CardTitle className="text-base font-medium">{money(totals.overdue)}</CardTitle>
           </CardHeader>
@@ -463,18 +462,17 @@ export default function Installments() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="plans">Plans</TabsTrigger>
-          <TabsTrigger value="upcoming">Upcoming installments</TabsTrigger>
-          <TabsTrigger value="how">How it posts</TabsTrigger>
+          <TabsTrigger value="plans">{t("installments.plans")}</TabsTrigger>
+          <TabsTrigger value="upcoming">{t("installments.upcomingInstallments")}</TabsTrigger>
+          <TabsTrigger value="how">{t("installments.howItPosts")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="plans" className="space-y-4">
-          {isLoading && <p className="text-sm text-muted-foreground">Loading plans…</p>}
+          {isLoading && <p className="text-sm text-muted-foreground">{t("installments.loadingPlans")}</p>}
           {!isLoading && summaries.length === 0 && (
             <Card>
               <CardContent className="pt-6 text-center text-sm text-muted-foreground">
-                No installment purchases recorded yet.
-              </CardContent>
+                {t("installments.noInstallmentPurchasesRecordedYet")}</CardContent>
             </Card>
           )}
           {summaries.map((p) => (
@@ -484,49 +482,45 @@ export default function Installments() {
                   <div>
                     <CardTitle className="text-base font-medium flex items-center gap-2">
                       {p.description}
-                      <Badge variant="outline" className="capitalize">{p.provider}</Badge>
+                      <Badge variant="outline">{t(`installments.providers.${p.provider}`, { defaultValue: p.provider })}</Badge>
                       <Badge variant={p.status === "completed" ? "secondary" : "default"} className="capitalize">
-                        {p.status}
+                        {t(`installments.planStatus.${p.status}`, { defaultValue: p.status })}
                       </Badge>
                       {p.overdueCount > 0 && (
-                        <Badge variant="destructive">{p.overdueCount} overdue</Badge>
+                        <Badge variant="destructive">{t("installments.overdueCount", { count: p.overdueCount })}</Badge>
                       )}
                     </CardTitle>
                     <CardDescription>
-                      {branchName(p.branch_id)} · purchased {p.purchase_date} · {accountLabel(p.target_account_id)}
+                      {t("installments.planLine", { branch: branchName(p.branch_id), date: p.purchase_date, account: accountLabel(p.target_account_id) })}
                       {p.supplier_name ? ` · ${p.supplier_name}` : ""}
                     </CardDescription>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       {p.asset_id && (
                         <Badge variant="secondary" className="gap-1">
                           <Landmark className="h-3 w-3" />
-                          In fixed asset register
-                        </Badge>
+                          {t("installments.inFixedAssetRegister")}</Badge>
                       )}
                       {p.invoice_url && (
                         <InvoiceActions path={p.invoice_url} fileName={`invoice-${p.description}`} />
                       )}
                     </div>
                   </div>
-                  <div className="text-right text-sm">
-                    <div className="text-muted-foreground">Outstanding</div>
+                  <div className="text-end text-sm">
+                    <div className="text-muted-foreground">{t("installments.outstanding")}</div>
                     <div className="text-lg font-light">{money(p.outstanding)}</div>
                     <div className="text-xs text-muted-foreground">
-                      {p.paidCount}/{p.installment_count} paid · total {money(p.total_payable)}
-                      {Number(p.finance_charge) > 0 && ` · finance ${money(p.finance_charge)}`}
+                      {t("installments.paidOfTotal", { paid: p.paidCount, count: p.installment_count, total: money(p.total_payable) })}
+                      {Number(p.finance_charge) > 0 && t("installments.financeChargeSuffix", { amount: money(p.finance_charge) })}
                     </div>
                     <Button size="sm" variant="ghost" className="mt-1" onClick={() => openEdit(p)}>
-                      <Pencil className="h-3.5 w-3.5 mr-1" />
-                      Edit schedule
-                    </Button>
+                      <Pencil className="h-3.5 w-3.5 me-1" />
+                      {t("installments.editSchedule")}</Button>
                     <Button size="sm" variant="ghost" className="mt-1" onClick={() => openDetails(p)}>
-                      <Paperclip className="h-3.5 w-3.5 mr-1" />
-                      Invoice &amp; asset
-                    </Button>
+                      <Paperclip className="h-3.5 w-3.5 me-1" />
+                      {t("installments.invoiceAmpAsset")}</Button>
                     <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAuditPlan(p)}>
-                      <History className="h-3.5 w-3.5 mr-1" />
-                      Audit trail
-                    </Button>
+                      <History className="h-3.5 w-3.5 me-1" />
+                      {t("installments.auditTrail")}</Button>
                   </div>
                 </div>
               </CardHeader>
@@ -536,11 +530,11 @@ export default function Installments() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>#</TableHead>
-                        <TableHead>Due</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Funded by</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
+                        <TableHead>{t("installments.due")}</TableHead>
+                        <TableHead className="text-end">{t("installments.amount")}</TableHead>
+                        <TableHead>{t("installments.status")}</TableHead>
+                        <TableHead>{t("installments.fundedBy")}</TableHead>
+                        <TableHead className="text-end">{t("installments.action")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -552,30 +546,28 @@ export default function Installments() {
                             <TableCell className={overdue ? "text-destructive" : undefined}>
                               {s.due_date}
                             </TableCell>
-                            <TableCell className="text-right">{money(Number(s.amount))}</TableCell>
+                            <TableCell className="text-end">{money(Number(s.amount))}</TableCell>
                             <TableCell>
                               <Badge variant={s.status === "paid" ? "secondary" : overdue ? "destructive" : "outline"}>
-                                {s.status === "paid" ? `Paid ${s.paid_date}` : overdue ? "Overdue" : "Pending"}
+                                {s.status === "paid" ? t("installments.paidOn", { date: s.paid_date }) : overdue ? t("installments.overdue") : t("installments.pending")}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground">
                               {s.status === "paid"
                                 ? s.funding_source === "partner"
-                                  ? "Partner capital"
+                                  ? t("installments.partnerCapital")
                                   : accountLabel(s.payment_account_id)
                                 : "-"}
                             </TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-end">
                               {s.status === "paid" ? (
                                 <Button size="sm" variant="ghost" onClick={() => handleVoid(s.id)}>
-                                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                                  Reverse
-                                </Button>
+                                  <RotateCcw className="h-3.5 w-3.5 me-1" />
+                                  {t("installments.reverse")}</Button>
                               ) : (
                                 <Button size="sm" variant="outline" onClick={() => openPay(p, s.id)}>
-                                  <Banknote className="h-3.5 w-3.5 mr-1" />
-                                  Pay
-                                </Button>
+                                  <Banknote className="h-3.5 w-3.5 me-1" />
+                                  {t("installments.pay")}</Button>
                               )}
                             </TableCell>
                           </TableRow>
@@ -594,29 +586,27 @@ export default function Installments() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-medium flex items-center gap-2">
                 <CalendarClock className="h-4 w-4" />
-                Upcoming and overdue installments
-              </CardTitle>
-              <CardDescription>Ordered by due date across all active plans.</CardDescription>
+                {t("installments.upcomingAndOverdueInstallments")}</CardTitle>
+              <CardDescription>{t("installments.orderedByDueDateAcross")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="max-h-[520px]">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Due</TableHead>
-                      <TableHead>Plan</TableHead>
-                      <TableHead>Branch</TableHead>
+                      <TableHead>{t("installments.due")}</TableHead>
+                      <TableHead>{t("installments.plan")}</TableHead>
+                      <TableHead>{t("installments.branch")}</TableHead>
                       <TableHead>#</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
+                      <TableHead className="text-end">{t("installments.amount")}</TableHead>
+                      <TableHead className="text-end">{t("installments.action")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {upcoming.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                          Nothing outstanding.
-                        </TableCell>
+                          {t("installments.nothingOutstanding")}</TableCell>
                       </TableRow>
                     )}
                     {upcoming.map(({ plan, row }) => (
@@ -631,11 +621,10 @@ export default function Installments() {
                         <TableCell>
                           {row.installment_no}/{plan.installment_count}
                         </TableCell>
-                        <TableCell className="text-right">{money(Number(row.amount))}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">{money(Number(row.amount))}</TableCell>
+                        <TableCell className="text-end">
                           <Button size="sm" variant="outline" onClick={() => openPay(plan, row.id)}>
-                            Pay
-                          </Button>
+                            {t("installments.pay")}</Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -649,37 +638,29 @@ export default function Installments() {
         <TabsContent value="how">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-medium">How these entries hit the ledger</CardTitle>
-              <CardDescription>Accounting treatment applied automatically.</CardDescription>
+              <CardTitle className="text-base font-medium">{t("installments.howTheseEntriesHitThe")}</CardTitle>
+              <CardDescription>{t("installments.accountingTreatmentAppliedAutomatically")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <div>
-                <div className="font-medium">1. At purchase (no cash moves)</div>
+                <div className="font-medium">{t("installments.n1AtPurchaseNoCash")}</div>
                 <p className="text-muted-foreground">
-                  DR the fixed asset or expense account for the cash price · DR 6850 Finance &amp; Installment
-                  Charges for any provider markup · CR 2450 BNPL / Installment Payable for the total payable.
-                </p>
+                  {t("installments.drTheFixedAssetOr")}</p>
               </div>
               <div>
-                <div className="font-medium">2. On each installment</div>
+                <div className="font-medium">{t("installments.n2OnEachInstallment")}</div>
                 <p className="text-muted-foreground">
-                  DR 2450 BNPL / Installment Payable · CR the cash or bank account that actually funded it.
-                  Cash in hand and cash in bank only move when an installment clears.
-                </p>
+                  {t("installments.dr2450BnplInstallmentPayable")}</p>
               </div>
               <div>
-                <div className="font-medium">3. If a partner pays personally</div>
+                <div className="font-medium">{t("installments.n3IfAPartnerPays")}</div>
                 <p className="text-muted-foreground">
-                  DR 2450 · CR the partner&apos;s equity capital account (3401–3499). Company cash is untouched and
-                  the partner&apos;s capital balance increases.
-                </p>
+                  {t("installments.dr2450CrThePartner")}</p>
               </div>
               <div>
-                <div className="font-medium">4. Depreciation</div>
+                <div className="font-medium">{t("installments.n4Depreciation")}</div>
                 <p className="text-muted-foreground">
-                  Equipment booked here depreciates over its useful life (DR 6700 Depreciation · CR 1600
-                  Accumulated Depreciation), so a single purchase never spikes one day&apos;s P&amp;L.
-                </p>
+                  {t("installments.equipmentBookedHereDepreciatesOver")}</p>
               </div>
             </CardContent>
           </Card>
@@ -690,29 +671,27 @@ export default function Installments() {
       <Dialog open={planOpen} onOpenChange={setPlanOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>New installment purchase</DialogTitle>
+            <DialogTitle>{t("installments.newInstallmentPurchase")}</DialogTitle>
             <DialogDescription>
-              Books the asset and opens a BNPL payable. No cash or bank account is touched until you settle an
-              installment.
-            </DialogDescription>
+              {t("installments.booksTheAssetAndOpens")}</DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[65vh] pr-3">
+          <ScrollArea className="max-h-[65vh] pe-3">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2 space-y-2">
-                <Label>What was purchased</Label>
+                <Label>{t("installments.whatWasPurchased")}</Label>
                 <Input
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. Combi oven and prep counter"
+                  placeholder={t("installments.eGCombiOvenAnd")}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Provider</Label>
+                <Label>{t("installments.provider")}</Label>
                 <Select value={provider} onValueChange={(v) => setProvider(v as InstallmentProvider)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {PROVIDERS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                      <SelectItem key={p.value} value={p.value}>{t(`installments.providers.${p.value}`)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -724,20 +703,20 @@ export default function Installments() {
                   return (
                     <p className="text-xs text-muted-foreground">
                       {isDrawer
-                        ? "Paid from the till: this amount is deducted from the open shift's expected cash and appears in the shift closure breakdown."
-                        : "Paid from the bank: the drawer and shift closure totals are not affected."}
+                        ? t("installments.paidFromTheTillThis")
+                        : t("installments.paidFromTheBankThe")}
                     </p>
                   );
                 })()}
               </div>
               <div className="space-y-2">
-                <Label>Supplier / merchant (optional)</Label>
+                <Label>{t("installments.supplierMerchantOptional")}</Label>
                 <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} />
               </div>
               <div className="sm:col-span-2 space-y-2">
-                <Label>Book to account</Label>
+                <Label>{t("installments.bookToAccount")}</Label>
                 <Select value={targetAccount} onValueChange={setTargetAccount}>
-                  <SelectTrigger><SelectValue placeholder="Select a fixed asset or expense account" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("installments.selectAFixedAssetOr")} /></SelectTrigger>
                   <SelectContent>
                     {targetAccounts.map((a: any) => (
                       <SelectItem key={a.id} value={a.id}>
@@ -747,19 +726,18 @@ export default function Installments() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Equipment belongs in 1500–1599 fixed assets so it depreciates instead of spiking one day&apos;s P&amp;L.
-                </p>
+                  {t("installments.equipmentBelongsIn15001599")}</p>
               </div>
               <div className="space-y-2">
-                <Label>Cash price {effectiveIncludesVat ? "(VAT inclusive)" : "(excl. VAT)"}</Label>
+                <Label>{t("installments.cashPrice", { vat: effectiveIncludesVat ? t("installments.vatInclusive") : t("installments.exclVat") })}</Label>
                 <Input type="number" value={cashPrice} onChange={(e) => setCashPrice(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Finance charge / markup</Label>
+                <Label>{t("installments.financeChargeMarkup")}</Label>
                 <Input type="number" value={financeCharge} onChange={(e) => setFinanceCharge(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>VAT rate (%)</Label>
+                <Label>{t("installments.vatRate")}</Label>
                 <Input
                   type="number"
                   min={0}
@@ -769,50 +747,48 @@ export default function Installments() {
                   onChange={(e) => setVatPercent(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Defaults to this branch&apos;s VAT rate. VAT posts to 1180 Input VAT Recoverable.
-                </p>
+                  {t("installments.defaultsToThisBranchApos")}</p>
               </div>
               <div className="space-y-3 rounded-md border p-3">
                 <div className="flex items-center justify-between gap-3">
-                  <Label className="text-sm font-normal">Price already includes VAT</Label>
+                  <Label className="text-sm font-normal">{t("installments.priceAlreadyIncludesVat")}</Label>
                   <Switch
                     checked={effectiveIncludesVat}
                     onCheckedChange={(v) => setPriceIncludesVat(v)}
                   />
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <Label className="text-sm font-normal">VAT on finance charge</Label>
+                  <Label className="text-sm font-normal">{t("installments.vatOnFinanceCharge")}</Label>
                   <Switch checked={vatOnFinance} onCheckedChange={setVatOnFinance} />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  BNPL finance charges are normally VAT exempt — only enable if the provider invoices VAT on the fee.
-                </p>
+                  {t("installments.bnplFinanceChargesAreNormally")}</p>
               </div>
               <div className="space-y-2">
-                <Label>Number of installments</Label>
+                <Label>{t("installments.numberOfInstallments")}</Label>
                 <Input type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Frequency</Label>
+                <Label>{t("installments.frequency")}</Label>
                 <Select value={frequency} onValueChange={(v) => setFrequency(v as InstallmentFrequency)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {FREQUENCIES.map((f) => (
-                      <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                      <SelectItem key={f.value} value={f.value}>{t(`installments.frequencies.${f.value}`)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Purchase date</Label>
+                <Label>{t("installments.purchaseDate")}</Label>
                 <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>First installment due</Label>
+                <Label>{t("installments.firstInstallmentDue")}</Label>
                 <Input type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Branch</Label>
+                <Label>{t("installments.branch")}</Label>
                 <Select value={planBranch} onValueChange={setPlanBranch}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -824,39 +800,38 @@ export default function Installments() {
                 </Select>
               </div>
               <div className="sm:col-span-2 space-y-2">
-                <Label>Notes</Label>
+                <Label>{t("installments.notes")}</Label>
                 <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
               </div>
               <div className="space-y-2">
-                <Label>Fixed asset class</Label>
+                <Label>{t("installments.fixedAssetClass")}</Label>
                 <Select value={assetClassId} onValueChange={setAssetClassId}>
-                  <SelectTrigger><SelectValue placeholder="Do not capitalise" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("installments.doNotCapitalise")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Do not add to asset register</SelectItem>
+                    <SelectItem value="none">{t("installments.doNotAddToAsset")}</SelectItem>
                     {assetClasses.map((c: any) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
-                        {c.useful_life_months ? ` · ${Math.round(c.useful_life_months / 12)}y` : ""}
+                        {c.useful_life_months ? t("installments.lifeYears", { years: Math.round(c.useful_life_months / 12) }) : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Registers the equipment in the Fixed Asset Register and starts monthly depreciation.
-                </p>
+                  {t("installments.registersTheEquipmentInThe")}</p>
               </div>
               <div className="space-y-2">
-                <Label>Asset tag (optional)</Label>
+                <Label>{t("installments.assetTagOptional")}</Label>
                 <Input
                   value={assetTag}
                   onChange={(e) => setAssetTag(e.target.value)}
-                  placeholder="e.g. KIT-OVEN-01"
+                  placeholder={t("installments.eGKitOven01")}
                   disabled={assetClassId === "none"}
                 />
               </div>
               {assetClassId !== "none" && (
                 <div className="sm:col-span-2 space-y-2">
-                  <Label>Depreciation schedule preview</Label>
+                  <Label>{t("installments.depreciationSchedulePreview")}</Label>
                   {(() => {
                     const cls: any = assetClasses.find((c: any) => c.id === assetClassId);
                     if (!cls) return null;
@@ -874,7 +849,7 @@ export default function Installments() {
               )}
               {restaurant?.id && (
                 <div className="sm:col-span-2 space-y-2">
-                  <Label>Invoice / receipt</Label>
+                  <Label>{t("installments.invoiceReceipt")}</Label>
                   <InvoiceImageUploader
                     imageUrl={invoiceUrl}
                     onImageChange={setInvoiceUrl}
@@ -884,45 +859,44 @@ export default function Installments() {
               )}
               <div className="sm:col-span-2 rounded-md border p-3 text-sm">
                 <div className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-                  Ledger split on posting
-                </div>
+                  {t("installments.ledgerSplitOnPosting")}</div>
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">DR asset / expense (net)</span>
+                  <span className="text-muted-foreground">{t("installments.drAssetExpenseNet")}</span>
                   <span>{money(split.netAsset)}</span>
                 </div>
                 {split.recoverableVat > 0 && (
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">
-                      DR 1180 Input VAT recoverable ({effectiveVatPercent}%)
+                      {t("installments.drInputVat", { percent: effectiveVatPercent })}
                     </span>
                     <span>{money(split.recoverableVat)}</span>
                   </div>
                 )}
                 {split.financeNet > 0 && (
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">DR 6850 Finance charges</span>
+                    <span className="text-muted-foreground">{t("installments.dr6850FinanceCharges")}</span>
                     <span>{money(split.financeNet)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between border-t mt-2 pt-2">
-                  <span className="text-muted-foreground">CR 2450 BNPL payable</span>
+                  <span className="text-muted-foreground">{t("installments.cr2450BnplPayable")}</span>
                   <span>{money(split.totalPayable)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Total payable</span>
+                  <span className="text-muted-foreground">{t("installments.totalPayable")}</span>
                   <span>{money(previewTotal)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Per installment (approx.)</span>
+                  <span className="text-muted-foreground">{t("installments.perInstallmentApprox")}</span>
                   <span>{money(previewPer)}</span>
                 </div>
               </div>
             </div>
           </ScrollArea>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPlanOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setPlanOpen(false)}>{t("installments.cancel")}</Button>
             <Button onClick={submitPlan} disabled={createPlan.isPending}>
-              {createPlan.isPending ? "Recording…" : "Record purchase"}
+              {createPlan.isPending ? t("installments.recording") : t("installments.recordPurchase")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -932,33 +906,33 @@ export default function Installments() {
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Settle installment</DialogTitle>
+            <DialogTitle>{t("installments.settleInstallment")}</DialogTitle>
             <DialogDescription>{payTarget?.label}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="rounded-md border p-3 flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Amount</span>
+              <span className="text-muted-foreground">{t("installments.amount")}</span>
               <span className="text-lg font-light">{money(payTarget?.amount ?? 0)}</span>
             </div>
             <div className="space-y-2">
-              <Label>Payment date</Label>
+              <Label>{t("installments.paymentDate")}</Label>
               <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Funded by</Label>
+              <Label>{t("installments.fundedBy")}</Label>
               <Select value={funding} onValueChange={(v) => setFunding(v as "company" | "partner")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="company">Company cash / bank</SelectItem>
-                  <SelectItem value="partner">Partner capital account</SelectItem>
+                  <SelectItem value="company">{t("installments.companyCashBank")}</SelectItem>
+                  <SelectItem value="partner">{t("installments.partnerCapitalAccount")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             {funding === "company" ? (
               <div className="space-y-2">
-                <Label>Cash / bank account</Label>
+                <Label>{t("installments.cashBankAccount")}</Label>
                 <Select value={payAccount} onValueChange={setPayAccount}>
-                  <SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("installments.selectAccount")} /></SelectTrigger>
                   <SelectContent>
                     {cashAccounts.map((a: any) => (
                       <SelectItem key={a.id} value={a.id}>
@@ -971,10 +945,9 @@ export default function Installments() {
             ) : (
               <div className="space-y-2">
                 <Label className="flex items-center gap-1">
-                  <Wallet className="h-3.5 w-3.5" /> Partner capital account
-                </Label>
+                  <Wallet className="h-3.5 w-3.5" /> {t("installments.partnerCapitalAccount")}</Label>
                 <Select value={capitalAccount} onValueChange={setCapitalAccount}>
-                  <SelectTrigger><SelectValue placeholder="Select partner" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("installments.selectPartner")} /></SelectTrigger>
                   <SelectContent>
                     {capitalAccounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
@@ -986,14 +959,14 @@ export default function Installments() {
               </div>
             )}
             <div className="space-y-2">
-              <Label>Reference (optional)</Label>
-              <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="Bank/transfer reference" />
+              <Label>{t("installments.referenceOptional")}</Label>
+              <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder={t("installments.bankTransferReference")} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPayOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setPayOpen(false)}>{t("installments.cancel")}</Button>
             <Button onClick={submitPay} disabled={payInstallment.isPending}>
-              {payInstallment.isPending ? "Posting…" : "Post settlement"}
+              {payInstallment.isPending ? t("installments.posting") : t("installments.postSettlement")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1003,15 +976,14 @@ export default function Installments() {
       <Dialog open={!!editPlan} onOpenChange={(o) => !o && setEditPlan(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit installment schedule</DialogTitle>
+            <DialogTitle>{t("installments.editInstallmentSchedule")}</DialogTitle>
             <DialogDescription>
-              {editPlan?.description} — paid installments stay untouched. The revised total is posted to the
-              ledger and the remaining balance is spread evenly across the schedule.
+              {t("installments.editDescription", { description: editPlan?.description ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Number of installments</Label>
+              <Label>{t("installments.numberOfInstallments")}</Label>
               <Input
                 type="number"
                 min={(editPlan?.paidCount ?? 0) + 1}
@@ -1020,13 +992,15 @@ export default function Installments() {
               />
               {editPlan && Number(editCount) > editPlan.paidCount && (
                 <p className="text-xs text-muted-foreground">
-                  {Number(editCount) - editPlan.paidCount} remaining payment(s) of about{" "}
-                  {money(editPlan.outstanding / Math.max(1, Number(editCount) - editPlan.paidCount))} each.
+                  {t("installments.remainingPayments", {
+                    count: Number(editCount) - editPlan.paidCount,
+                    amount: money(editPlan.outstanding / Math.max(1, Number(editCount) - editPlan.paidCount)),
+                  })}
                 </p>
               )}
             </div>
             <div className="space-y-2">
-              <Label>Finance charge</Label>
+              <Label>{t("installments.financeCharge")}</Label>
               <Input
                 type="number"
                 min="0"
@@ -1060,28 +1034,28 @@ export default function Installments() {
             )}
             {editIntegrity && <InstallmentIntegrityChecklist result={editIntegrity} />}
             <div className="space-y-2">
-              <Label>First due date</Label>
+              <Label>{t("installments.firstDueDate")}</Label>
               <Input type="date" value={editFirstDue} onChange={(e) => setEditFirstDue(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Frequency</Label>
+              <Label>{t("installments.frequency")}</Label>
               <Select value={editFrequency} onValueChange={(v) => setEditFrequency(v as InstallmentFrequency)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {FREQUENCIES.map((f) => (
-                    <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                    <SelectItem key={f.value} value={f.value}>{t(`installments.frequencies.${f.value}`)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditPlan(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setEditPlan(null)}>{t("installments.cancel")}</Button>
             <Button
               onClick={submitEdit}
               disabled={reschedulePlan.isPending || !!editIntegrity?.hasErrors}
             >
-              {reschedulePlan.isPending ? "Updating…" : "Update schedule"}
+              {reschedulePlan.isPending ? t("installments.updating") : t("installments.updateSchedule")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1091,45 +1065,42 @@ export default function Installments() {
       <Dialog open={!!detailsPlan} onOpenChange={(o) => !o && setDetailsPlan(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Invoice &amp; fixed asset</DialogTitle>
+            <DialogTitle>{t("installments.invoiceAmpFixedAsset")}</DialogTitle>
             <DialogDescription>
-              {detailsPlan?.description} — update the attached invoice or the fixed asset class. The asset class
-              can only be changed while no depreciation has been posted.
+              {t("installments.detailsDescription", { description: detailsPlan?.description ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[70vh]">
-            <div className="space-y-4 pr-2">
+            <div className="space-y-4 pe-2">
               <div className="space-y-2">
-                <Label>Fixed asset class</Label>
+                <Label>{t("installments.fixedAssetClass")}</Label>
                 <Select value={detailsClass} onValueChange={setDetailsClass}>
-                  <SelectTrigger><SelectValue placeholder="Do not capitalise" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("installments.doNotCapitalise")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Do not add to asset register</SelectItem>
+                    <SelectItem value="none">{t("installments.doNotAddToAsset")}</SelectItem>
                     {detailsClasses.map((c: any) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
-                        {c.useful_life_months ? ` · ${Math.round(c.useful_life_months / 12)}y` : ""}
+                        {c.useful_life_months ? t("installments.lifeYears", { years: Math.round(c.useful_life_months / 12) }) : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Selecting a class registers (or reclassifies) the equipment in the Fixed Asset Register.
-                  Clearing it removes the asset record.
-                </p>
+                  {t("installments.selectingAClassRegistersOr")}</p>
               </div>
               <div className="space-y-2">
-                <Label>Asset tag (optional)</Label>
+                <Label>{t("installments.assetTagOptional")}</Label>
                 <Input
                   value={detailsTag}
                   onChange={(e) => setDetailsTag(e.target.value)}
-                  placeholder="e.g. KIT-OVEN-01"
+                  placeholder={t("installments.eGKitOven01")}
                   disabled={detailsClass === "none"}
                 />
               </div>
               {detailsClass !== "none" && detailsPlan && (
                 <div className="space-y-2">
-                  <Label>Depreciation schedule preview</Label>
+                  <Label>{t("installments.depreciationSchedulePreview")}</Label>
                   {(() => {
                     const cls: any = detailsClasses.find((c: any) => c.id === detailsClass);
                     if (!cls) return null;
@@ -1149,7 +1120,7 @@ export default function Installments() {
               )}
               {restaurant?.id && (
                 <div className="space-y-2">
-                  <Label>Invoice / receipt</Label>
+                  <Label>{t("installments.invoiceReceipt")}</Label>
                   <InvoiceImageUploader
                     imageUrl={detailsInvoice}
                     onImageChange={setDetailsInvoice}
@@ -1160,9 +1131,9 @@ export default function Installments() {
             </div>
           </ScrollArea>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDetailsPlan(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setDetailsPlan(null)}>{t("installments.cancel")}</Button>
             <Button onClick={submitDetails} disabled={updatePlanDetails.isPending}>
-              {updatePlanDetails.isPending ? "Saving…" : "Save changes"}
+              {updatePlanDetails.isPending ? t("installments.saving") : t("installments.saveChanges")}
             </Button>
           </DialogFooter>
         </DialogContent>

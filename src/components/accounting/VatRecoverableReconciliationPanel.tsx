@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useAuth } from "@/contexts/AuthContext";
 import { InstallmentVatCorrectionDialog } from "@/components/accounting/InstallmentVatCorrectionDialog";
@@ -41,32 +42,37 @@ export function VatRecoverableReconciliationPanel({
   dateTo,
   branchId = null,
 }: Props) {
+  const { t, i18n } = useTranslation();
   const { format: formatCurrency } = useCurrency();
-  const { isOwner, isAccountant } = useAuth() as any;
+  const { isOwner, isAccountant, tenant, profile } = useAuth() as any;
+  // Accounts and ledger lines belong to the business (tenant); expenses and invoices to the
+  // restaurant. Filtering tenant_id by the restaurant id matched nothing except where the two
+  // ids happen to be equal.
+  const tenantId: string | undefined = tenant?.id ?? profile?.tenant_id;
   const [correctionPlanId, setCorrectionPlanId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["vat-recoverable-recon", restaurantId, dateFrom, dateTo, branchId],
-    enabled: !!restaurantId && !!dateFrom && !!dateTo,
+    queryKey: ["vat-recoverable-recon", tenantId, restaurantId, dateFrom, dateTo, branchId],
+    enabled: !!tenantId && !!restaurantId && !!dateFrom && !!dateTo,
     queryFn: async () => {
-      const { data: accounts, error: accErr } = await supabase
+      const { data: accounts, error: accErr } = await db
         .from("chart_of_accounts")
         .select("id, account_code, account_name")
-        .eq("tenant_id", restaurantId!);
+        .eq("tenant_id", tenantId!);
       if (accErr) throw accErr;
 
       const vatAccounts = (accounts ?? []).filter((a: any) =>
         isInputVatAccount(a.account_code, a.account_name),
       );
       const accountIds = vatAccounts.map((a: any) => a.id);
-      const accountById = new Map(vatAccounts.map((a: any) => [a.id, a]));
+      const accountById = new Map<any, any>(vatAccounts.map((a: any) => [a.id, a]));
 
       let lines: any[] = [];
       if (accountIds.length) {
-        let q = supabase
+        let q = db
           .from("account_transactions")
           .select("batch_id, account_id, debit, credit, transaction_date, is_voided")
-          .eq("tenant_id", restaurantId!)
+          .eq("tenant_id", tenantId!)
           .in("account_id", accountIds)
           .gte("transaction_date", dateFrom)
           .lte("transaction_date", dateTo);
@@ -83,7 +89,7 @@ export function VatRecoverableReconciliationPanel({
       const batchIds = [...new Set(lines.map((l) => l.batch_id).filter(Boolean))] as string[];
       let batches: any[] = [];
       if (batchIds.length) {
-        const { data: b, error: bErr } = await supabase
+        const { data: b, error: bErr } = await db
           .from("journal_entry_batches")
           .select("id, reference_number, journal_type, batch_date, is_posted")
           .in("id", batchIds);
@@ -91,7 +97,7 @@ export function VatRecoverableReconciliationPanel({
         batches = b ?? [];
       }
 
-      let expQ = supabase
+      let expQ = db
         .from("expenses")
         .select("vat_amount")
         .eq("restaurant_id", restaurantId!)
@@ -100,19 +106,19 @@ export function VatRecoverableReconciliationPanel({
         .lte("expense_date", dateTo);
       if (branchId) expQ = expQ.eq("branch_id", branchId);
 
-      let instQ = (supabase as any)
+      let instQ = (db as any)
         .from("installment_plans")
         .select(
           "id, description, supplier_name, provider, purchase_date, branch_id, vat_amount, finance_vat_amount, status",
         )
-        .eq("tenant_id", restaurantId!)
+        .eq("tenant_id", tenantId!)
         .gte("purchase_date", dateFrom)
         .lte("purchase_date", dateTo);
       if (branchId) instQ = instQ.eq("branch_id", branchId);
 
       const [expRes, purRes, instRes] = await Promise.all([
         expQ,
-        supabase
+        db
           .from("purchase_invoices")
           .select("tax_amount")
           .eq("restaurant_id", restaurantId!)
@@ -138,7 +144,7 @@ export function VatRecoverableReconciliationPanel({
           (postedVatByBatch.get(l.batch_id) ?? 0) + Number(l.debit || 0) - Number(l.credit || 0),
         );
       }
-      const plansById = new Map(
+      const plansById = new Map<any, any>(
         ((instRes.data ?? []) as any[]).map((p: any) => [String(p.id), p]),
       );
       const rowsWithGap = installmentBreakdown.rows.map((r) => {
@@ -169,8 +175,7 @@ export function VatRecoverableReconciliationPanel({
       <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2 pb-3">
         <CardTitle className="text-base font-medium flex items-center gap-2">
           <Receipt className="h-4 w-4 text-primary" />
-          VAT Recoverable Reconciliation
-        </CardTitle>
+          {t("vatRecon.vatRecoverableReconciliation")}</CardTitle>
         {!isLoading && data && (
           <Badge
             variant="outline"
@@ -178,12 +183,10 @@ export function VatRecoverableReconciliationPanel({
           >
             {data.matched ? (
               <>
-                <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Ledger matches source
-              </>
+                <CheckCircle2 className="h-3 w-3 text-emerald-600" /> {t("vatRecon.ledgerMatchesSource")}</>
             ) : (
               <>
-                <AlertTriangle className="h-3 w-3 text-destructive" /> Gap{" "}
-                {formatCurrency(Math.abs(data.difference))}
+                <AlertTriangle className="h-3 w-3 text-destructive" /> {t("vatRecon.gapAmount", { amount: formatCurrency(Math.abs(data.difference)) })}
               </>
             )}
           </Badge>
@@ -195,15 +198,15 @@ export function VatRecoverableReconciliationPanel({
         ) : (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-              <Figure label="Posted to ledger (1180)" value={formatCurrency(data.ledgerTotal)} />
-              <Figure label="Expenses VAT" value={formatCurrency(data.expensesVat)} />
-              <Figure label="Purchase invoices VAT" value={formatCurrency(data.purchasesVat)} />
+              <Figure label={t("vatRecon.postedToLedger1180")} value={formatCurrency(data.ledgerTotal)} />
+              <Figure label={t("vatRecon.expensesVat")} value={formatCurrency(data.expensesVat)} />
+              <Figure label={t("vatRecon.purchaseInvoicesVat")} value={formatCurrency(data.purchasesVat)} />
               <Figure
-                label="Installment purchases VAT"
+                label={t("vatRecon.installmentPurchasesVat")}
                 value={formatCurrency(data.installmentsVat)}
               />
               <Figure
-                label="Difference"
+                label={t("vatRecon.difference")}
                 value={formatCurrency(data.difference)}
                 tone={data.matched ? "ok" : "bad"}
               />
@@ -212,18 +215,16 @@ export function VatRecoverableReconciliationPanel({
             {!data.matched && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Input VAT does not tie to the ledger</AlertTitle>
+                <AlertTitle>{t("vatRecon.inputVatDoesNotTie")}</AlertTitle>
                 <AlertDescription className="text-xs">
-                  Source documents record {formatCurrency(data.sourceTotal)} of recoverable VAT but{" "}
-                  {formatCurrency(data.ledgerTotal)} was posted. Check for expenses posted without
-                  their VAT split leg, voided legs, or VAT booked to a non-1180 account.
+                  {t("vatRecon.mismatch", { source: formatCurrency(data.sourceTotal), ledger: formatCurrency(data.ledgerTotal) })}
                 </AlertDescription>
               </Alert>
             )}
 
             {data.unbatchedVat !== 0 && (
               <p className="text-[11px] text-muted-foreground">
-                {formatCurrency(data.unbatchedVat)} of VAT sits on lines with no journal batch.
+                {t("vatRecon.unbatched", { amount: formatCurrency(data.unbatchedVat) })}
               </p>
             )}
 
@@ -232,34 +233,28 @@ export function VatRecoverableReconciliationPanel({
                 <CollapsibleTrigger className="group flex w-full items-center justify-between rounded-md border px-3 py-2 text-xs hover:bg-muted/50">
                   <span className="flex items-center gap-2">
                     <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" />
-                    Installment VAT components ({data.installmentBreakdown.rows.length} plan
-                    {data.installmentBreakdown.rows.length === 1 ? "" : "s"})
+                    {t("vatRecon.installmentComponents", { count: data.installmentBreakdown.rows.length })}
                   </span>
                   <span className="text-muted-foreground">
-                    Goods {formatCurrency(data.installmentBreakdown.goodsVat)} · Finance{" "}
-                    {formatCurrency(data.installmentBreakdown.financeVat)}
+                    {t("vatRecon.goodsFinance", { goods: formatCurrency(data.installmentBreakdown.goodsVat), finance: formatCurrency(data.installmentBreakdown.financeVat) })}
                   </span>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className="mt-2 rounded-md border p-2">
                     <p className="mb-2 text-[11px] text-muted-foreground">
-                      These plans post input VAT straight to 1180 without an expense or purchase
-                      invoice, so they explain gaps between the ledger and source documents. Where a
-                      plan's components do not match what was posted, apply the suggested
-                      reclassification.
-                    </p>
+                      {t("vatRecon.thesePlansPostInputVat")}</p>
                     <ScrollArea className="max-h-64">
                       <table className="w-full text-xs">
                         <thead className="text-muted-foreground">
                           <tr className="border-b">
-                            <th className="py-1.5 text-left font-normal">Plan</th>
-                            <th className="py-1.5 text-left font-normal">Date</th>
-                            <th className="py-1.5 text-right font-normal">Goods VAT</th>
-                            <th className="py-1.5 text-right font-normal">Finance VAT</th>
-                            <th className="py-1.5 text-right font-normal">Total</th>
-                            <th className="py-1.5 text-right font-normal">Posted</th>
-                            <th className="py-1.5 text-right font-normal">Gap</th>
-                            <th className="py-1.5 text-right font-normal"></th>
+                            <th className="py-1.5 text-start font-normal">{t("vatRecon.plan")}</th>
+                            <th className="py-1.5 text-start font-normal">{t("vatRecon.date")}</th>
+                            <th className="py-1.5 text-end font-normal">{t("vatRecon.goodsVat")}</th>
+                            <th className="py-1.5 text-end font-normal">{t("vatRecon.financeVat")}</th>
+                            <th className="py-1.5 text-end font-normal">{t("vatRecon.total")}</th>
+                            <th className="py-1.5 text-end font-normal">{t("vatRecon.posted")}</th>
+                            <th className="py-1.5 text-end font-normal">{t("vatRecon.gap")}</th>
+                            <th className="py-1.5 text-end font-normal"></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -271,30 +266,29 @@ export function VatRecoverableReconciliationPanel({
                               <td className="py-1.5">
                                 {r.label}
                                 {r.excluded && (
-                                  <Badge variant="outline" className="ml-2 text-[10px]">
-                                    cancelled — excluded
-                                  </Badge>
+                                  <Badge variant="outline" className="ms-2 text-[10px]">
+                                    {t("vatRecon.cancelledExcluded")}</Badge>
                                 )}
                               </td>
                               <td className="py-1.5">{r.purchaseDate || "—"}</td>
-                              <td className="py-1.5 text-right tabular-nums">
+                              <td className="py-1.5 text-end tabular-nums">
                                 {formatCurrency(r.goodsVat)}
                               </td>
-                              <td className="py-1.5 text-right tabular-nums">
+                              <td className="py-1.5 text-end tabular-nums">
                                 {formatCurrency(r.financeVat)}
                               </td>
-                              <td className="py-1.5 text-right tabular-nums font-medium">
+                              <td className="py-1.5 text-end tabular-nums font-medium">
                                 {formatCurrency(r.totalVat)}
                               </td>
-                              <td className="py-1.5 text-right tabular-nums text-muted-foreground">
-                                {r.postedVat === null ? "not posted" : formatCurrency(r.postedVat)}
+                              <td className="py-1.5 text-end tabular-nums text-muted-foreground">
+                                {r.postedVat === null ? t("vatRecon.notPosted") : formatCurrency(r.postedVat)}
                               </td>
                               <td
-                                className={`py-1.5 text-right tabular-nums ${r.hasGap ? "font-semibold text-destructive" : "text-muted-foreground"}`}
+                                className={`py-1.5 text-end tabular-nums ${r.hasGap ? "font-semibold text-destructive" : "text-muted-foreground"}`}
                               >
                                 {r.gap === null ? "—" : formatCurrency(r.gap)}
                               </td>
-                              <td className="py-1.5 text-right">
+                              <td className="py-1.5 text-end">
                                 {r.hasGap && (
                                   <Button
                                     size="sm"
@@ -303,8 +297,7 @@ export function VatRecoverableReconciliationPanel({
                                     onClick={() => setCorrectionPlanId(r.id)}
                                   >
                                     <Wand2 className="h-3 w-3" />
-                                    Suggest fix
-                                  </Button>
+                                    {t("vatRecon.suggestFix")}</Button>
                                 )}
                               </td>
                             </tr>
@@ -313,15 +306,14 @@ export function VatRecoverableReconciliationPanel({
                         <tfoot>
                           <tr className="border-t">
                             <td className="py-1.5 font-medium" colSpan={2}>
-                              Counted as source VAT
-                            </td>
-                            <td className="py-1.5 text-right tabular-nums">
+                              {t("vatRecon.countedAsSourceVat")}</td>
+                            <td className="py-1.5 text-end tabular-nums">
                               {formatCurrency(data.installmentBreakdown.goodsVat)}
                             </td>
-                            <td className="py-1.5 text-right tabular-nums">
+                            <td className="py-1.5 text-end tabular-nums">
                               {formatCurrency(data.installmentBreakdown.financeVat)}
                             </td>
-                            <td className="py-1.5 text-right tabular-nums font-semibold">
+                            <td className="py-1.5 text-end tabular-nums font-semibold">
                               {formatCurrency(data.installmentBreakdown.totalVat)}
                             </td>
                             <td colSpan={3} />
@@ -331,9 +323,7 @@ export function VatRecoverableReconciliationPanel({
                     </ScrollArea>
                     {data.installmentBreakdown.excludedVat !== 0 && (
                       <p className="mt-2 text-[11px] text-muted-foreground">
-                        {formatCurrency(data.installmentBreakdown.excludedVat)} sits on cancelled
-                        plans and is excluded — if the ledger still shows it, the reversal legs are
-                        missing.
+                        {t("vatRecon.cancelledPlans", { amount: formatCurrency(data.installmentBreakdown.excludedVat) })}
                       </p>
                     )}
                   </div>
@@ -343,32 +333,31 @@ export function VatRecoverableReconciliationPanel({
 
             <div>
               <p className="text-xs text-muted-foreground mb-2">
-                By journal batch ({data.batches.length})
+                {t("vatRecon.byBatch", { count: data.batches.length })}
               </p>
               {data.batches.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No Input VAT legs posted in this period.
-                </p>
+                  {t("vatRecon.noInputVatLegsPosted")}</p>
               ) : (
                 <ScrollArea className="max-h-64">
                   <table className="w-full text-xs">
                     <thead className="text-muted-foreground">
                       <tr className="border-b">
-                        <th className="text-left font-normal py-1.5">Batch</th>
-                        <th className="text-left font-normal py-1.5">Type</th>
-                        <th className="text-left font-normal py-1.5">Date</th>
-                        <th className="text-right font-normal py-1.5">Legs</th>
-                        <th className="text-right font-normal py-1.5">VAT</th>
+                        <th className="text-start font-normal py-1.5">{t("vatRecon.batch")}</th>
+                        <th className="text-start font-normal py-1.5">{t("vatRecon.type")}</th>
+                        <th className="text-start font-normal py-1.5">{t("vatRecon.date")}</th>
+                        <th className="text-end font-normal py-1.5">{t("vatRecon.legs")}</th>
+                        <th className="text-end font-normal py-1.5">{t("vatRecon.vat")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.batches.map((b) => (
                         <tr key={b.batchId} className="border-b last:border-0">
                           <td className="py-1.5 font-mono">{b.reference}</td>
-                          <td className="py-1.5 capitalize">{b.journalType}</td>
+                          <td className="py-1.5">{t(`vatRecon.journalType.${b.journalType}`, { defaultValue: b.journalType })}</td>
                           <td className="py-1.5">{b.date || "—"}</td>
-                          <td className="py-1.5 text-right tabular-nums">{b.lines}</td>
-                          <td className="py-1.5 text-right tabular-nums">
+                          <td className="py-1.5 text-end tabular-nums">{b.lines}</td>
+                          <td className="py-1.5 text-end tabular-nums">
                             {formatCurrency(b.vat)}
                           </td>
                         </tr>

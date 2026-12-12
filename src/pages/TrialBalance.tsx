@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
+import { ResponsiveActions } from "@/components/reports/ResponsiveActions";
 import { format } from "date-fns";
 import { Scale, Download, CheckCircle2, AlertTriangle, Info, Building2 } from "lucide-react";
 import { FileText } from "lucide-react";
@@ -393,6 +394,7 @@ export default function TrialBalance() {
             <p className="text-sm text-muted-foreground mt-1">
               {t("app.trialBalance.period", { period: periodLabel })}
             </p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t("app.trialBalance.help")}</p>
           </div>
           <div className="data-panel flex flex-col items-stretch gap-2 p-2 sm:flex-row sm:flex-wrap sm:items-center md:justify-end">
             <BranchDateRangeFilter
@@ -403,40 +405,22 @@ export default function TrialBalance() {
               dateRange={customRange}
               onDateRangeChange={setCustomRange}
             />
-            <Button
-              variant={isPeriodLocked ? "secondary" : "default"}
-              size="sm"
-              className="h-9 gap-1.5"
-              onClick={() => setCloseOpen(true)}
-              disabled={isLoading || !from || !to || isPeriodLocked || isLocking}
-            >
-              {isLocking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Lock className="h-3.5 w-3.5" />
-              )}
-               {isPeriodLocked ? t("app.trialBalance.periodClosed") : t("app.trialBalance.closePeriod")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-1.5"
-              onClick={handleExportCsv}
-              disabled={isLoading || rows.length === 0}
-            >
-              <Download className="h-3.5 w-3.5" />
-              {t("app.trialBalance.exportCsv")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-1.5"
-              onClick={handleExportPdf}
-              disabled={isLoading || rows.length === 0}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              {t("app.trialBalance.exportPdf")}
-            </Button>
+            <ResponsiveActions
+              moreLabel={t("app.trialBalance.moreActions")}
+              actions={[
+                {
+                  key: "close",
+                  label: isPeriodLocked ? t("app.trialBalance.periodClosed") : t("app.trialBalance.closePeriod"),
+                  icon: isLocking ? Loader2 : Lock,
+                  spinning: isLocking,
+                  variant: isPeriodLocked ? "secondary" : "default",
+                  onClick: () => setCloseOpen(true),
+                  disabled: isLoading || !from || !to || isPeriodLocked || isLocking,
+                },
+                { key: "csv", label: t("app.trialBalance.exportCsv"), icon: Download, onClick: handleExportCsv, disabled: isLoading || rows.length === 0 },
+                { key: "pdf", label: t("app.trialBalance.exportPdf"), icon: FileText, onClick: handleExportPdf, disabled: isLoading || rows.length === 0 },
+              ]}
+            />
           </div>
         </header>
 

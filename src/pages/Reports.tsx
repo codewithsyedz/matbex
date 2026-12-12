@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { tendersOf } from "@/lib/saleTenders";
 import { useTranslation } from "react-i18next";
 import { useFunnelTracker } from "@/hooks/useFunnelTracker";
 import { Button } from "@/components/ui/button";
@@ -34,11 +36,11 @@ import {
   YAxis,
   CartesianGrid,
 } from "recharts";
-import { Download, TrendingUp, TrendingDown, DollarSign, Clock, FileSpreadsheet, FileText, CalendarClock, GitCompare, BarChart3, Receipt, PieChart as PieChartIcon, Lock } from "lucide-react";
+import { ArrowRight, Download, TrendingUp, TrendingDown, DollarSign, Clock, FileSpreadsheet, FileText, CalendarClock, GitCompare, BarChart3, Receipt, PieChart as PieChartIcon, Lock } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBranch } from "@/contexts/BranchContext";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { useReconciledSales, reconcileDaySales } from "@/lib/reconciledSales";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, subDays, startOfDay, endOfDay, eachDayOfInterval, differenceInDays } from "date-fns";
@@ -49,7 +51,6 @@ import { ReportSchedulesList } from "@/components/reports/ReportSchedulesList";
 import { ComparisonChart } from "@/components/reports/ComparisonChart";
 import { KPIComparison } from "@/components/reports/KPIComparison";
 import { AdvancedReportMetrics } from "@/components/reports/AdvancedReportMetrics";
-import { ProfitLossStatement } from "@/components/reports/ProfitLossStatement";
 import { AutoPostExpensesButton } from "@/components/reports/AutoPostExpensesButton";
 import { CostBreakdownChart } from "@/components/reports/CostBreakdownChart";
 import { TopPerformersTable } from "@/components/reports/TopPerformersTable";
@@ -65,6 +66,7 @@ import {
   prepareExpensesExportData,
   prepareShiftsExportData,
 } from "@/lib/exportUtils";
+import { resolveReportsTab, type ReportsTab } from "@/lib/reportsTabs";
 import { toast } from "sonner";
 
 const chartConfig = {
@@ -86,11 +88,8 @@ const COLORS = [
 export default function Reports() {
   const { restaurant, hasFeature } = useAuth();
   const { t } = useTranslation();
-  const { hasMultipleBranches, activeBranchId, pinnedBranchId, branches } = useBranch();
+  const { hasMultipleBranches, activeBranchId, pinnedBranchId } = useBranch();
   const branchId = pinnedBranchId ?? activeBranchId ?? null;
-  const branchScopeLabel = branchId
-    ? branches.find((b) => b.id === branchId)?.name ?? "Selected branch"
-    : "All branches";
   const queryClient = useQueryClient();
   const { track: trackFunnel } = useFunnelTracker();
 
@@ -105,7 +104,23 @@ export default function Reports() {
   const [presetRange, setPresetRange] = useState("7");
   const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
-  const [showComparison, setShowComparison] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showComparison, setShowComparison] = useState(() => searchParams.get("tab") === "comparison");
+  const activeTab = resolveReportsTab(searchParams.get("tab"), {
+    advanced: hasAdvancedReports,
+    branches: hasMultipleBranches,
+    comparison: showComparison,
+  });
+  const setActiveTab = (tab: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === ("overview" satisfies ReportsTab)) next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      },
+      { replace: true },
+    );
 
   // Stabilize "today" to start of day to avoid query key changes during render
   const today = startOfDay(new Date());
@@ -132,9 +147,9 @@ export default function Reports() {
     queryKey: ["reports-sales", restaurant?.id, branchId, startDateStr, endDateStr],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("sales_transactions")
-        .select("*")
+        .select("*, sale_payments(method,amount)")
         .eq("restaurant_id", restaurant.id)
         .gte("created_at", startDate.toISOString())
         .lte("created_at", endDate.toISOString());
@@ -151,7 +166,7 @@ export default function Reports() {
     queryKey: ["reports-sales-prev", restaurant?.id, branchId, format(prevStartDate, "yyyy-MM-dd"), format(prevEndDate, "yyyy-MM-dd")],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("sales_transactions")
         .select("*")
         .eq("restaurant_id", restaurant.id)
@@ -170,7 +185,7 @@ export default function Reports() {
     queryKey: ["reports-expenses", restaurant?.id, branchId, startDateStr, endDateStr],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("expenses")
         .select("*, expense_categories(*)")
         .eq("restaurant_id", restaurant.id)
@@ -213,7 +228,7 @@ export default function Reports() {
     queryKey: ["reports-expenses-prev", restaurant?.id, branchId, format(prevStartDate, "yyyy-MM-dd"), format(prevEndDate, "yyyy-MM-dd")],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("expenses")
         .select("*, expense_categories(*)")
         .eq("restaurant_id", restaurant.id)
@@ -233,7 +248,7 @@ export default function Reports() {
     queryKey: ["reports-shifts", restaurant?.id, branchId, startDateStr, endDateStr],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("shifts")
         .select("*")
         .eq("restaurant_id", restaurant.id)
@@ -252,7 +267,7 @@ export default function Reports() {
     queryKey: ["reports-overhead", restaurant?.id, branchId],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("overhead_allocation")
         .select("*")
         .eq("restaurant_id", restaurant.id)
@@ -270,7 +285,7 @@ export default function Reports() {
     queryKey: ["reports-payroll", restaurant?.id, branchId, startDateStr, endDateStr],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("payroll_records")
         .select("*")
         .eq("restaurant_id", restaurant.id)
@@ -288,7 +303,7 @@ export default function Reports() {
     queryKey: ["reports-staff", restaurant?.id, branchId],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("staff")
         .select("id, name, payment_type, hourly_rate, monthly_salary, is_active")
         .eq("restaurant_id", restaurant.id)
@@ -309,7 +324,7 @@ export default function Reports() {
       // inventory_usage carries no branch column — scope via branch items.
       let itemIds: string[] | null = null;
       if (branchId) {
-        const { data: bItems, error: bErr } = await supabase
+        const { data: bItems, error: bErr } = await db
           .from("inventory_items")
           .select("id")
           .eq("restaurant_id", restaurant.id)
@@ -318,7 +333,7 @@ export default function Reports() {
         itemIds = (bItems || []).map((i) => i.id);
         if (itemIds.length === 0) return [];
       }
-      let q = supabase
+      let q = db
         .from("inventory_usage")
         .select("*")
         .eq("restaurant_id", restaurant.id)
@@ -337,7 +352,7 @@ export default function Reports() {
     queryKey: ["reports-purchases", restaurant?.id, branchId, startDateStr, endDateStr],
     queryFn: async () => {
       if (!restaurant?.id) return [];
-      let q = supabase
+      let q = db
         .from("purchases")
         .select("*")
         .eq("restaurant_id", restaurant.id)
@@ -365,7 +380,6 @@ export default function Reports() {
       date: format(day, "MMM d"),
       sales: daySales,
       expenses: dayExpenses,
-      profit: daySales - dayExpenses,
     };
   });
 
@@ -414,8 +428,8 @@ export default function Reports() {
   // Payment method breakdown
   const paymentBreakdown = salesData.reduce(
     (acc, sale) => {
-      const method = sale.payment_method || "other";
-      acc[method] = (acc[method] || 0) + Number(sale.total);
+      // Split sales count each tender under its own method.
+      for (const part of tendersOf(sale)) acc[part.method] = (acc[part.method] || 0) + part.amount;
       return acc;
     },
     {} as Record<string, number>
@@ -454,7 +468,8 @@ export default function Reports() {
     return Array.from(perDay.values()).reduce((s, v) => s + v, 0);
   }, [salesData, adjustedSalesByDay]);
   const totalExpenses = expensesData.reduce((sum, e) => sum + Number(e.amount), 0);
-  const netProfit = totalSales - totalExpenses;
+  // Operational difference, not profit: profit comes from the ledger (/reports/profit-loss).
+  const salesMinusExpenses = totalSales - totalExpenses;
   const closedShifts = shiftsData.filter((s) => s.status === "closed");
   const avgVariance =
     closedShifts.length > 0
@@ -464,7 +479,7 @@ export default function Reports() {
   // Previous period totals
   const prevTotalSales = prevSalesData.reduce((sum, s) => sum + Number(s.total), 0);
   const prevTotalExpenses = prevExpensesData.reduce((sum, e) => sum + Number(e.amount), 0);
-  const prevNetProfit = prevTotalSales - prevTotalExpenses;
+  const prevSalesMinusExpenses = prevTotalSales - prevTotalExpenses;
 
   // Advanced calculations - Labor cost from payroll records or estimated from staff salaries
   const payrollLaborCost = payrollData.reduce((sum, p) => {
@@ -513,12 +528,6 @@ export default function Reports() {
   const dailyOverhead = monthlyOverhead / 30;
   const totalOverheadForPeriod = dailyOverhead * rangeDays;
   
-  // Overhead items for P&L
-  const overheadItems = overheadData.map(o => ({
-    name: o.name,
-    amount: (Number(o.monthly_amount) / 30) * rangeDays,
-  }));
-
   // Other expenses - actual expenses from expenses table (operational costs like supplies, repairs, marketing, etc.)
   // These are recorded via the Expenses page and represent day-to-day operational spending
   const otherExpenses = totalExpenses;
@@ -534,15 +543,15 @@ export default function Reports() {
       const dayExpenses = expensesData
         .filter((e) => e.expense_date === dayStr)
         .reduce((sum, e) => sum + Number(e.amount), 0);
-      const dayProfit = daySales - dayExpenses - dailyOverhead;
-      const dayMargin = daySales > 0 ? (dayProfit / daySales) * 100 : 0;
+      const dayAfterCosts = daySales - dayExpenses - dailyOverhead;
+      const dayAfterCostsPercent = daySales > 0 ? (dayAfterCosts / daySales) * 100 : 0;
       
       return {
         date: dayStr,
         sales: daySales,
         expenses: dayExpenses,
-        profit: dayProfit,
-        margin: dayMargin,
+        afterCosts: dayAfterCosts,
+        afterCostsPercent: dayAfterCostsPercent,
       };
     }).filter(d => d.sales > 0 || d.expenses > 0);
   }, [salesData, expensesData, startDate, endDate, dailyOverhead, adjustedSalesByDay]);
@@ -570,12 +579,13 @@ export default function Reports() {
   const paymentMethodsForTable = useMemo(() => {
     const methodMap: Record<string, { total: number; count: number }> = {};
     salesData.forEach((s) => {
-      const method = s.payment_method || "other";
-      if (!methodMap[method]) {
-        methodMap[method] = { total: 0, count: 0 };
+      for (const part of tendersOf(s)) {
+        if (!methodMap[part.method]) {
+          methodMap[part.method] = { total: 0, count: 0 };
+        }
+        methodMap[part.method].total += part.amount;
+        methodMap[part.method].count += 1;
       }
-      methodMap[method].total += Number(s.total);
-      methodMap[method].count += 1;
     });
     return Object.entries(methodMap).map(([method, data]) => ({
       method,
@@ -583,6 +593,8 @@ export default function Reports() {
       count: data.count,
     }));
   }, [salesData]);
+
+  const profitLossUrl = `/reports/profit-loss?${new URLSearchParams({ from: startDateStr, to: endDateStr, branch: branchId ?? "all" })}`;
 
   const currentPeriodLabel = dateRangeLabel;
   const prevPeriodLabel = `${format(prevStartDate, "MMM d")} - ${format(prevEndDate, "MMM d")}`;
@@ -700,12 +712,12 @@ export default function Reports() {
             {hasEmailReports ? (
               <Button variant="outline" size="sm" onClick={() => setScheduleDialogOpen(true)} className="gap-1.5">
                 <CalendarClock className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("reports.schedule")}</span>
+                <span className="hidden sm:inline">{t("reports.schedule.button")}</span>
               </Button>
             ) : (
               <Button variant="outline" size="sm" disabled className="gap-1.5 opacity-50">
                 <Lock className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("reports.schedule")}</span>
+                <span className="hidden sm:inline">{t("reports.schedule.button")}</span>
                 <Badge variant="secondary" className="ml-1 text-[10px] px-1">Pro</Badge>
               </Button>
             )}
@@ -713,8 +725,21 @@ export default function Reports() {
         </header>
 
         {/* KPI Summary */}
+        <p className="mt-8 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">{t("app.reports.operational.label")}</span>
+          {" · "}
+          {t("app.reports.operational.hint")}
+          {hasFeature("accounting") && (
+            <>
+              {" "}
+              <Link to={profitLossUrl} className="text-primary underline underline-offset-2">
+                {t("app.reports.plCard.open")}
+              </Link>
+            </>
+          )}
+        </p>
         {showComparison ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
             <KPIComparison
               title="Total Sales"
               icon={DollarSign}
@@ -737,10 +762,10 @@ export default function Reports() {
               delay={100}
             />
             <KPIComparison
-              title="Net Profit"
+              title={t("app.reports.operational.salesMinusExpenses")}
               icon={TrendingUp}
-              currentValue={netProfit}
-              previousValue={prevNetProfit}
+              currentValue={salesMinusExpenses}
+              previousValue={prevSalesMinusExpenses}
               currentLabel={currentPeriodLabel}
               previousLabel={prevPeriodLabel}
               formatter={(v) => formatCurrency(v)}
@@ -764,7 +789,7 @@ export default function Reports() {
             </Card>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
             <Card className="fade-slide-in" style={{ animationDelay: "50ms" }}>
               <CardHeader className="pb-3">
                 <CardTitle className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
@@ -803,15 +828,15 @@ export default function Reports() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
                   <TrendingUp className="h-4 w-4" />
-                  Net Profit
+                  {t("app.reports.operational.salesMinusExpenses")}
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className={`font-display text-2xl font-semibold tabular-nums ${netProfit >= 0 ? "text-success" : "text-destructive"}`}>
-                  {formatCurrency(netProfit)}
+                <p className={`font-display text-2xl font-semibold tabular-nums ${salesMinusExpenses >= 0 ? "text-success" : "text-destructive"}`}>
+                  {formatCurrency(salesMinusExpenses)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {((netProfit / (totalSales || 1)) * 100).toFixed(1)}% margin
+                  {t("app.reports.operational.percentOfSales", { value: ((salesMinusExpenses / (totalSales || 1)) * 100).toFixed(1) })}
                 </p>
               </CardContent>
             </Card>
@@ -836,7 +861,7 @@ export default function Reports() {
         )}
 
         {/* Charts */}
-        <Tabs defaultValue="overview" className="mt-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
           <TabsList className="fade-slide-in flex-wrap h-auto gap-1" style={{ animationDelay: "250ms" }}>
             <TabsTrigger value="overview">{t("app.reports.tabs.overview")}</TabsTrigger>
             {hasAdvancedReports && <TabsTrigger value="financial">{t("app.reports.tabs.financial")}</TabsTrigger>}
@@ -874,33 +899,31 @@ export default function Reports() {
                 laborCost={laborCost}
                 overheadCost={totalOverheadForPeriod}
                 otherExpenses={otherExpenses}
-                profit={totalSales - effectiveFoodCost - laborCost - totalOverheadForPeriod - otherExpenses}
+                afterCosts={totalSales - effectiveFoodCost - laborCost - totalOverheadForPeriod - otherExpenses}
               />
             </TabsContent>
           )}
 
-          {/* P&L Statement Tab - Pro feature */}
+          {/* Profit comes from the ledger only, so this tab links to the Profit & Loss report */}
           {hasAdvancedReports && (
             <TabsContent value="pl" className="space-y-6 mt-6">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <AutoPostExpensesButton
-                  fromDate={startDateStr}
-                  toDate={endDateStr}
-                  branchId={branchId}
-                />
-              </div>
-              <ProfitLossStatement
-                dateRange={dateRangeLabel}
-                branchLabel={branchScopeLabel}
-                totalSales={totalSales}
-                discounts={0}
-                refunds={0}
-                foodCost={effectiveFoodCost}
-                beverageCost={0}
-                laborCost={laborCost}
-                overheadItems={overheadItems}
-                otherExpenses={otherExpenses}
-              />
+              <Card className="fade-slide-in">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base font-medium">{t("app.reports.plCard.title")}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">{t("app.reports.plCard.description")}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild size="sm" className="gap-1.5">
+                      <Link to={profitLossUrl}>
+                        {t("app.reports.plCard.open")}
+                        <ArrowRight className="h-4 w-4 rtl-flip" />
+                      </Link>
+                    </Button>
+                    <AutoPostExpensesButton fromDate={startDateStr} toDate={endDateStr} branchId={branchId} />
+                  </div>
+                </CardContent>
+              </Card>
             </TabsContent>
           )}
 

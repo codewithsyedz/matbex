@@ -6,16 +6,15 @@ import { COGSConsumptionForm } from "@/components/accounting/COGSConsumptionForm
 import { TransactionLedger } from "@/components/accounting/TransactionLedger";
 import { CoAMappingAuditScreen } from "@/components/accounting/CoAMappingAuditScreen";
 import { AccountDrillDown } from "@/components/accounting/AccountDrillDown";
-import { TrialBalance } from "@/components/accounting/TrialBalance";
 import { PendingJournalEntriesCard } from "@/components/accounting/PendingJournalEntriesCard";
 import { JournalEntryAuditTrail } from "@/components/accounting/JournalEntryAuditTrail";
 import { PostingCenter } from "@/components/accounting/posting/PostingCenter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CircleDollarSign, BookOpen, Lock, ScrollText, ShoppingCart, TrendingDown, ClipboardCheck, PieChart, Scale, Zap } from "lucide-react";
+import { CircleDollarSign, BookOpen, Lock, ScrollText, ShoppingCart, TrendingDown, ClipboardCheck, PieChart, Zap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { LockedFeatureScreen } from "@/components/LockedFeatureScreen";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 
 export default function Accounting() {
   const { hasFeature, loading, canPostJournals, isManager, isAccountant } = useAuth();
@@ -23,6 +22,12 @@ export default function Accounting() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "chart-of-accounts";
   const ledgerBatchId = searchParams.get("batch_id");
+
+  // One trial balance (COD-15): the old tab aggregated tenant-wide in the browser with no branch filter.
+  if (activeTab === "trial-balance") {
+    const branch = searchParams.get("branch");
+    return <Navigate to={`/reports/trial-balance${branch ? `?branch=${encodeURIComponent(branch)}` : ""}`} replace />;
+  }
 
   // Show locked screen if accounting feature is not enabled
   if (!loading && !hasFeature("accounting")) {
@@ -92,13 +97,9 @@ export default function Accounting() {
               <PieChart className="h-4 w-4" />
               {t("app.accounting.tabs.drilldown")}
             </TabsTrigger>
-            <TabsTrigger value="trial-balance" className="gap-2">
-              <Scale className="h-4 w-4" />
-              Trial Balance
-            </TabsTrigger>
             <TabsTrigger value="posting-center" className="gap-2">
               <Zap className="h-4 w-4" />
-              Posting Center
+              {t("app.accounting.tabs.postingCenter")}
             </TabsTrigger>
           </TabsList>
 
@@ -120,10 +121,6 @@ export default function Accounting() {
 
           <TabsContent value="drilldown">
             <AccountDrillDown />
-          </TabsContent>
-
-          <TabsContent value="trial-balance">
-            <TrialBalance />
           </TabsContent>
 
           <TabsContent value="posting-center">

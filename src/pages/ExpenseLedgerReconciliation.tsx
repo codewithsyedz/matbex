@@ -326,8 +326,8 @@ export default function ExpenseLedgerReconciliation() {
           <CardDescription className="font-light">
             Showing {visibleRows.length} of {rows.length} entries. Fixes post through the standard
             expense posting rules — see the{" "}
-            <Link to="/accounting" className="underline underline-offset-2">
-              Posting Center
+            <Link to="/accounting?tab=posting-center" className="underline underline-offset-2">
+              Unposted transactions
             </Link>{" "}
             for per-entry diagnostics.
           </CardDescription>

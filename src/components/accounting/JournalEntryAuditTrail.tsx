@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
+import { referenceTypeLabel } from "@/lib/referenceTypes";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { getApprovalPeople } from "@/lib/api/approvals";
 import { useBranch } from "@/contexts/BranchContext";
 import { BranchBadge } from "@/components/branch/BranchBadge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +43,7 @@ const actionMeta: Record<ActionKind, { label: string; icon: typeof CheckCircle2;
 };
 
 export function JournalEntryAuditTrail() {
-  const { profile, isManager, isAccountant } = useAuth();
+  const { profile, restaurant, isManager, isAccountant } = useAuth();
   const { branches, activeBranch, activeBranchId, isAllBranches, pinnedBranchId } = useBranch();
   const tenantId = profile?.tenant_id;
   const scopedBranchId = pinnedBranchId ?? (isAllBranches ? null : activeBranchId ?? null);
@@ -51,7 +53,7 @@ export function JournalEntryAuditTrail() {
     queryKey: ["journal-entry-audit", tenantId, scopedBranchId ?? "all"],
     enabled: !!tenantId,
     queryFn: async () => {
-      let q = supabase
+      let q = db
         .from("journal_entry_batches")
         .select(
           "id, batch_date, description, reference_number, entry_type, branch_id, approval_status, approved_by, approved_at, rejected_by, rejected_at, rejection_reason, is_posted, posted_by, posted_at"
@@ -98,21 +100,12 @@ export function JournalEntryAuditTrail() {
     [events]
   );
 
+  // Names come from the server: browsers can only read profiles that point at this tenant, so people
+  // with a role here but a profile elsewhere showed as a raw user ID (COD-21).
   const { data: actorNames = {} } = useQuery({
-    queryKey: ["journal-entry-audit-actors", actorIds.join(",")],
-    enabled: actorIds.length > 0,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", actorIds);
-      if (error) throw error;
-      const map: Record<string, string> = {};
-      (data || []).forEach((p: any) => {
-        map[p.id] = p.full_name || p.id.slice(0, 8);
-      });
-      return map;
-    },
+    queryKey: ["journal-entry-audit-actors", restaurant?.id, actorIds.join(",")],
+    enabled: actorIds.length > 0 && !!restaurant?.id,
+    queryFn: () => getApprovalPeople(restaurant!.id, actorIds),
   });
 
   if (!isManager && !isAccountant) return null;
@@ -120,7 +113,7 @@ export function JournalEntryAuditTrail() {
   const branchName = (id?: string | null) =>
     id ? branches.find((b) => b.id === id)?.name ?? null : null;
   const scopeLabel = scopedBranchId ? activeBranch?.name ?? "Current branch" : "All branches";
-  const actorName = (id: string | null) => (id ? actorNames[id] ?? `${id.slice(0, 8)}…` : "System");
+  const actorName = (id: string | null) => (id ? actorNames[id] ?? "Unknown user" : "System");
 
   const filtered = actionFilter === "all" ? events : events.filter((e) => e.action === actionFilter);
 
@@ -226,7 +219,7 @@ export function JournalEntryAuditTrail() {
                         <div className="text-xs text-muted-foreground">
                           {e.batchDate} · {e.reference || "no reference"} ·{" "}
                           <Badge variant="outline" className="h-4 px-1 text-[10px] align-middle">
-                            {e.entryType}
+                            {referenceTypeLabel(e.entryType)}
                           </Badge>
                           {e.reason ? ` · ${e.reason}` : ""}
                         </div>

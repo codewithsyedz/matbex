@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronDown, Calculator, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ function Row({ label, value, hint, strong }: { label: string; value: string; hin
 }
 
 export default function OverheadDayBreakdown({ effectiveAmount, isLocked }: Props) {
+  const { t, i18n } = useTranslation();
   const { format: formatCurrency } = useCurrency();
   const { data, isLoading } = useOverheadData();
   const [open, setOpen] = useState(false);
@@ -44,19 +46,18 @@ export default function OverheadDayBreakdown({ effectiveAmount, isLocked }: Prop
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border">
       <CollapsibleTrigger asChild>
-        <button type="button" className="flex w-full items-center justify-between gap-3 p-4 text-left">
+        <button type="button" className="flex w-full items-center justify-between gap-3 p-4 text-start">
           <div className="flex items-center gap-2">
             <Calculator className="h-4 w-4 text-muted-foreground" />
             <div>
-              <p className="text-sm font-medium">How Overhead / Day was calculated</p>
+              <p className="text-sm font-medium">{t("overheadBreakdown.howOverheadDayWasCalculated")}</p>
               <p className="text-xs text-muted-foreground">
-                {formatCurrency(data.totalOverhead)} unpaid monthly overhead ÷ {data.totalDays} days ={" "}
-                {formatCurrency(suggested)} / day
+                {t("overheadBreakdown.formula", { total: formatCurrency(data.totalOverhead), days: data.totalDays, perDay: formatCurrency(suggested) })}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {overridden && <Badge variant="outline" className="text-amber-600 dark:text-amber-400">Manual override</Badge>}
+            {overridden && <Badge variant="outline" className="text-amber-600 dark:text-amber-400">{t("overheadBreakdown.manualOverride")}</Badge>}
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
           </div>
         </button>
@@ -66,10 +67,9 @@ export default function OverheadDayBreakdown({ effectiveAmount, isLocked }: Prop
         <div className="space-y-3 border-t p-4">
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              1 · Fixed overhead still unpaid this fiscal month
-            </p>
+              {t("overheadBreakdown.n1FixedOverheadStillUnpaid")}</p>
             {unpaidItems.length === 0 ? (
-              <p className="py-1.5 text-sm text-muted-foreground">No unpaid overhead items.</p>
+              <p className="py-1.5 text-sm text-muted-foreground">{t("overheadBreakdown.noUnpaidOverheadItems")}</p>
             ) : (
               unpaidItems.map(item => (
                 <Row
@@ -81,45 +81,42 @@ export default function OverheadDayBreakdown({ effectiveAmount, isLocked }: Prop
               ))
             )}
             <Separator className="my-2" />
-            <Row label="Fixed overhead subtotal" value={formatCurrency(data.fixedOverhead)} strong />
+            <Row label={t("overheadBreakdown.fixedOverheadSubtotal")} value={formatCurrency(data.fixedOverhead)} strong />
             {paidItems.length > 0 && (
               <p className="pt-1 text-xs text-muted-foreground">
-                Excluded: {paidItems.length} item{paidItems.length > 1 ? "s" : ""} already paid
-                ({formatCurrency(data.paidOverheadTotal)}) — paid items are expensed directly, not accrued again.
+                {t("overheadBreakdown.excluded", { count: paidItems.length, amount: formatCurrency(data.paidOverheadTotal) })}
               </p>
             )}
           </div>
 
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              2 · Payroll still payable
-            </p>
+              {t("overheadBreakdown.n2PayrollStillPayable")}</p>
             <Row
-              label="Gross payroll"
+              label={t("overheadBreakdown.grossPayroll")}
               hint={`${data.staffCount} staff in scope`}
               value={formatCurrency(data.grossPayroll)}
             />
-            <Row label="Less pending staff advances" value={`- ${formatCurrency(data.pendingAdvances)}`} />
+            <Row label={t("overheadBreakdown.lessPendingStaffAdvances")} value={`- ${formatCurrency(data.pendingAdvances)}`} />
             <Row
-              label="Less payroll already paid"
+              label={t("overheadBreakdown.lessPayrollAlreadyPaid")}
               hint={`${data.paidStaffCount} staff paid this period`}
               value={`- ${formatCurrency(data.paidPayroll)}`}
             />
             <Separator className="my-2" />
-            <Row label="Payroll payable subtotal" value={formatCurrency(data.totalPayable)} strong />
+            <Row label={t("overheadBreakdown.payrollPayableSubtotal")} value={formatCurrency(data.totalPayable)} strong />
           </div>
 
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              3 · Daily allocation
-            </p>
-            <Row label="Total unpaid overhead" value={formatCurrency(data.totalOverhead)} />
-            <Row label="Days in fiscal month" value={String(data.totalDays)} />
+              {t("overheadBreakdown.n3DailyAllocation")}</p>
+            <Row label={t("overheadBreakdown.totalUnpaidOverhead")} value={formatCurrency(data.totalOverhead)} />
+            <Row label={t("overheadBreakdown.daysInFiscalMonth")} value={String(data.totalDays)} />
             <Separator className="my-2" />
-            <Row label="Suggested Overhead / Day" value={formatCurrency(suggested)} strong />
+            <Row label={t("overheadBreakdown.suggestedOverheadDay")} value={formatCurrency(suggested)} strong />
             {typeof effectiveAmount === "number" && (
               <Row
-                label={isLocked ? "Finalized amount" : "Amount to be finalized"}
+                label={isLocked ? t("overheadBreakdown.finalizedAmount") : t("overheadBreakdown.amountToBeFinalized")}
                 hint={overridden ? `Differs from suggestion by ${formatCurrency(Math.abs(effectiveAmount - suggested))}` : undefined}
                 value={formatCurrency(effectiveAmount)}
                 strong
@@ -130,9 +127,7 @@ export default function OverheadDayBreakdown({ effectiveAmount, isLocked }: Prop
           <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <p className="text-xs text-muted-foreground">
-              Values are scoped to the active branch (shared tenant-wide items included) and the current
-              fiscal month. Finalizing posts DR Daily Overhead Allocation · CR Accrued Expenses for this amount.
-            </p>
+              {t("overheadBreakdown.valuesAreScopedToThe")}</p>
           </div>
         </div>
       </CollapsibleContent>

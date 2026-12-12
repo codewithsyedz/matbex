@@ -55,11 +55,14 @@ void loadLocale(i18n.language || "en").then(() => {
   // Re-render consumers once translations are available.
   i18n.changeLanguage(i18n.language);
 });
+// A switch fires languageChanged before that language's file has loaded, so components render the
+// old text. Once a newly loaded file arrives, switch again (if it is still the active language) so
+// they redraw; that second switch finds the file loaded and stops there.
 i18n.on("languageChanged", (lng) => {
-  void loadLocale(lng);
-});
-
-i18n.on("languageChanged", (lng) => {
+  const loaded = i18n.hasResourceBundle(lng, "translation");
+  void loadLocale(lng).then(() => {
+    if (!loaded && i18n.language === lng) void i18n.changeLanguage(lng);
+  });
   const language = SUPPORTED_LANGUAGES.find((l) => l.code === lng);
   if (language) {
     document.documentElement.dir = language.dir;

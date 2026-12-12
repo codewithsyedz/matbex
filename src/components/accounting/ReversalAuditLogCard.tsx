@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { referenceTypeLabel } from "@/lib/referenceTypes";
+import { db } from "@/integrations/db/client";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ShieldCheck } from "lucide-react";
@@ -32,7 +33,7 @@ export function ReversalAuditLogCard({ reversalTransactionIds, enabled = true }:
     queryKey: ["reversal-audit-log", ids.slice().sort().join(",")],
     queryFn: async () => {
       if (ids.length === 0) return [];
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("audit_logs")
         .select("id, created_at, entity_id, old_data, new_data")
         .eq("action", "REVERSAL_POSTED")
@@ -80,7 +81,7 @@ export function ReversalAuditLogCard({ reversalTransactionIds, enabled = true }:
               <p className="text-muted-foreground">
                 Linked original line <span className="font-mono">{short(o.original_transaction_id)}</span>{" "}
                 ({o.original_side ?? "—"} {money(Number(o.original_debit || o.original_credit || 0))}
-                {o.original_reference_type ? ` · ${o.original_reference_type}` : ""}) → reversal line{" "}
+                {o.original_reference_type ? ` · ${referenceTypeLabel(o.original_reference_type)}` : ""}) → reversal line{" "}
                 <span className="font-mono">{short(n.reversal_transaction_id)}</span> ({n.reversal_side ?? "—"}{" "}
                 {money(Number(n.mirror_amount || 0))}).
               </p>

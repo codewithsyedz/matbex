@@ -1,6 +1,9 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { HelpButton } from "@/components/support/HelpButton";
+import { planLabel } from "@/lib/billing/planLabel";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { RestaurantSwitcher } from "./RestaurantSwitcher";
+import { BusinessSwitcher } from "./BusinessSwitcher";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { Badge } from "@/components/ui/badge";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -41,14 +44,15 @@ export function AppHeader() {
   return (
     <header className={`relative z-20 flex items-center justify-between h-16 px-4 md:px-6 border-b border-border/80 bg-background/92 shadow-[0_1px_0_hsl(var(--foreground)/0.025)] backdrop-blur-xl ${isMobile ? 'ps-16' : ''}`}>
       <div className="flex items-center gap-2 md:gap-4">
+        <BusinessSwitcher />
         {!isCashierOnly && <RestaurantSwitcher />}
         {!isCashierOnly && <BranchSwitcher />}
         {tenant && (
           <div className="hidden md:flex items-center gap-2 text-sm text-muted-foreground">
             <span>{tenant.name}</span>
             {plan && (
-              <Badge variant="secondary" className="text-xs capitalize">
-                {plan.name}
+              <Badge variant="secondary" className="text-xs">
+                {planLabel(plan.name)}
               </Badge>
             )}
             {isDemo && <DemoBadge />}
@@ -67,6 +71,7 @@ export function AppHeader() {
         {!isCashierOnly && <LanguageSelector />}
         {!isCashierOnly && <RegionSelector />}
         <ThemeToggle />
+        <HelpButton />
         {hasRole("owner") && <NotificationCenter />}
       </div>
     </header>

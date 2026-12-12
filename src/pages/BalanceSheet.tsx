@@ -158,6 +158,7 @@ export default function BalanceSheet() {
           <p className="mt-1 text-sm text-muted-foreground">
             {earningsFromDate ? t("app.balanceSheet.reconciliationSubtitle", { from: format(new Date(`${earningsFromDate}T12:00:00`), "PPP"), date: format(new Date(`${asOfDate}T12:00:00`), "PPP") }) : t("app.balanceSheet.subtitle", { date: format(new Date(`${asOfDate}T12:00:00`), "PPP") })}
           </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("app.balanceSheet.help")}</p>
         </div>
         <div className="data-panel flex flex-wrap items-center gap-2 p-2">
           {canSwitchBranches ? (

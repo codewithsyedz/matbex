@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { postSalesWithAi } from "@/lib/aiIncomeJournal";
+import { db } from "@/integrations/db/client";
+import { postSalesDay } from "@/lib/api/salesPosting";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatZonedYMD } from "@/lib/timezone";
 import { toast } from "sonner";
@@ -40,8 +40,6 @@ export function useDailyLedgerPosting(date: Date, branchId: string | null) {
     enabled: !!restaurant?.id,
     staleTime: 15_000,
     queryFn: async () => {
-      const db = supabase as any;
-
       let salesQ = db
         .from("daily_sales_summary")
         .select("id, sales_date, total_sales, status, ledger_posted, branch_id")
@@ -138,9 +136,8 @@ export function useDailyLedgerPosting(date: Date, branchId: string | null) {
 }
 
 async function postItem(item: DailyPostingItem, tenantId?: string | null, branchId?: string | null) {
-  const db = supabase as any;
   if (item.kind === "sales") {
-    await postSalesWithAi(item.id);
+    await postSalesDay(item.id);
   } else if (item.kind === "adjustment") {
     const { error } = await db.rpc("post_day_end_adjustment_to_ledger", { p_adjustment_id: item.id });
     if (error) throw error;
@@ -184,7 +181,9 @@ export function usePostDailyLedger(date: Date, branchId: string | null) {
       toast.success("Posted to ledger");
       invalidate();
     },
-    onError: (e: any) => toast.error("Posting failed", { description: e?.message }),
+    onError: (e: any) => {
+      toast.error("Posting failed", { description: e?.message });
+    },
   });
 
   const postAll = useMutation({
@@ -203,7 +202,7 @@ export function usePostDailyLedger(date: Date, branchId: string | null) {
     },
     onSuccess: ({ posted, failures }) => {
       if (failures.length === 0) {
-        toast.success(`${dateStr}: ${posted} entries posted to the ledger`);
+        if (posted > 0) toast.success(`${dateStr}: ${posted} entries posted to the ledger`);
       } else {
         toast.warning(`${posted} posted, ${failures.length} failed`, {
           description: failures.slice(0, 3).join(" · "),

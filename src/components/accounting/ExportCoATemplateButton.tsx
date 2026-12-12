@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +13,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Download, Loader2, FileJson, FileSpreadsheet } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -45,6 +46,7 @@ function toCsv(rows: Record<string, any>[]): string {
 }
 
 export function ExportCoATemplateButton() {
+  const { t, i18n } = useTranslation();
   const { profile } = useAuth();
   const tenantId = profile?.tenant_id;
 
@@ -58,11 +60,11 @@ export function ExportCoATemplateButton() {
 
   const handleExport = async () => {
     if (!tenantId) {
-      toast.error("No tenant context");
+      toast.error(t("coaTemplate.toast.noTenant"));
       return;
     }
     if (!includeCoA && !includeMappings) {
-      toast.error("Select at least one dataset to export");
+      toast.error(t("coaTemplate.toast.selectDataset"));
       return;
     }
     setBusy(true);
@@ -71,7 +73,7 @@ export function ExportCoATemplateButton() {
       let mappings: any[] = [];
 
       if (includeCoA) {
-        let q = supabase
+        let q = db
           .from("chart_of_accounts")
           .select(
             "account_code, account_name, account_type, description, is_system_account, is_active, parent_id"
@@ -86,7 +88,7 @@ export function ExportCoATemplateButton() {
         const byId = new Map((data || []).map((r: any) => [r.parent_id, r]));
         const byPk = new Map<string, string>();
         // We need a second lookup to map UUIDs to codes
-        const { data: allRows } = await supabase
+        const { data: allRows } = await db
           .from("chart_of_accounts")
           .select("id, account_code")
           .eq("tenant_id", tenantId);
@@ -103,7 +105,7 @@ export function ExportCoATemplateButton() {
       }
 
       if (includeMappings) {
-        const { data, error } = await supabase
+        const { data, error } = await db
           .from("accounting_account_mappings")
           .select(
             "matbex_account_code, matbex_account_name, external_account_id, external_account_name, external_account_type, integration_id"
@@ -146,14 +148,16 @@ export function ExportCoATemplateButton() {
       }
 
       toast.success(
-        `Exported ${includeCoA ? coa.length + " accounts" : ""}${
-          includeCoA && includeMappings ? ", " : ""
-        }${includeMappings ? mappings.length + " mappings" : ""}`
+        includeCoA && includeMappings
+          ? t("coaTemplate.toast.exportedBoth", { accounts: coa.length, mappings: mappings.length })
+          : includeCoA
+            ? t("coaTemplate.toast.exportedAccounts", { count: coa.length })
+            : t("coaTemplate.toast.exportedMappings", { count: mappings.length }),
       );
       setOpen(false);
     } catch (e: any) {
       console.error(e);
-      toast.error(e?.message || "Export failed");
+      toast.error(e?.message || t("coaTemplate.toast.failed"));
     } finally {
       setBusy(false);
     }
@@ -164,28 +168,25 @@ export function ExportCoATemplateButton() {
       <DialogTrigger asChild>
         <Button variant="outline" className="gap-1.5">
           <Download className="h-4 w-4" />
-          Export template
-        </Button>
+          {t("coaTemplate.exportTemplate")}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Export CoA & Mappings template</DialogTitle>
+          <DialogTitle>{t("coaTemplate.exportCoaMappingsTemplate")}</DialogTitle>
           <DialogDescription>
-            Download a reusable template of your Chart of Accounts and accounting
-            integration mappings. Use it to seed another branch or organization.
-          </DialogDescription>
+            {t("coaTemplate.downloadAReusableTemplateOf")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label className="text-sm font-medium">Datasets</Label>
+            <Label className="text-sm font-medium">{t("coaTemplate.datasets")}</Label>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <Checkbox
                 checked={includeCoA}
                 onCheckedChange={(c) => setIncludeCoA(!!c)}
                 className="mt-0.5"
               />
-              <span>Chart of Accounts</span>
+              <span>{t("coaTemplate.chartOfAccounts")}</span>
             </label>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <Checkbox
@@ -193,12 +194,12 @@ export function ExportCoATemplateButton() {
                 onCheckedChange={(c) => setIncludeMappings(!!c)}
                 className="mt-0.5"
               />
-              <span>Account Mappings (external integrations)</span>
+              <span>{t("coaTemplate.accountMappingsExternalIntegrations")}</span>
             </label>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-sm font-medium">CoA filters</Label>
+            <Label className="text-sm font-medium">{t("coaTemplate.coaFilters")}</Label>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <Checkbox
                 checked={activeOnly}
@@ -206,7 +207,7 @@ export function ExportCoATemplateButton() {
                 disabled={!includeCoA}
                 className="mt-0.5"
               />
-              <span className="text-muted-foreground">Active accounts only</span>
+              <span className="text-muted-foreground">{t("coaTemplate.activeAccountsOnly")}</span>
             </label>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <Checkbox
@@ -216,13 +217,12 @@ export function ExportCoATemplateButton() {
                 className="mt-0.5"
               />
               <span className="text-muted-foreground">
-                Include system accounts
-              </span>
+                {t("coaTemplate.includeSystemAccounts")}</span>
             </label>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-sm font-medium">Format</Label>
+            <Label className="text-sm font-medium">{t("coaTemplate.format")}</Label>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
@@ -231,8 +231,7 @@ export function ExportCoATemplateButton() {
                 onClick={() => setFmt("json")}
                 className="gap-1.5"
               >
-                <FileJson className="h-4 w-4" /> JSON
-              </Button>
+                <FileJson className="h-4 w-4" /> {t("coaTemplate.json")}</Button>
               <Button
                 type="button"
                 variant={fmt === "csv" ? "default" : "outline"}
@@ -240,27 +239,23 @@ export function ExportCoATemplateButton() {
                 onClick={() => setFmt("csv")}
                 className="gap-1.5"
               >
-                <FileSpreadsheet className="h-4 w-4" /> CSV
-              </Button>
+                <FileSpreadsheet className="h-4 w-4" /> {t("coaTemplate.csv")}</Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              JSON keeps both datasets in one file with version metadata. CSV
-              produces one file per dataset.
-            </p>
+              {t("coaTemplate.jsonKeepsBothDatasetsIn")}</p>
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
-            Cancel
-          </Button>
+            {t("coaTemplate.cancel")}</Button>
           <Button onClick={handleExport} disabled={busy} className="gap-1.5">
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Download className="h-4 w-4" />
             )}
-            Download
+            {t("coaTemplate.download")}
           </Button>
         </DialogFooter>
       </DialogContent>

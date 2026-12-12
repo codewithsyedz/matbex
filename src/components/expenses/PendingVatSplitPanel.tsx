@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, ChevronDown, Percent, X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -35,7 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useBranchVatRate } from "@/hooks/useBranchVatRate";
 import { useCurrency } from "@/hooks/useCurrency";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/integrations/db/client";
 import { splitVat, validateVatConsistency } from "@/lib/vatSplit";
 import { toast } from "sonner";
 
@@ -77,6 +78,7 @@ export function PendingVatSplitPanel({
   renderWhenEmpty = false,
   todayOnly = false,
 }: PendingVatSplitPanelProps = {}) {
+  const { t, i18n } = useTranslation();
   const { activeBranchId } = useBranch();
   const { restaurant } = useAuth();
   const timeZone = (restaurant as any)?.timezone || "Asia/Riyadh";
@@ -95,7 +97,7 @@ export function PendingVatSplitPanel({
   const { data: rows = [], isLoading } = useQuery<PendingRow[]>({
     queryKey: ["pending-vat-split-expenses", activeBranchId, todayOnly ? today : "all"],
     queryFn: async () => {
-      let q = (supabase as any)
+      let q = (db as any)
         .from("expenses")
         .select("id, expense_date, description, amount, ledger_posted, branch_id")
         .eq("vat_split_status", "pending")
@@ -124,7 +126,7 @@ export function PendingVatSplitPanel({
 
   const applySplit = useMutation({
     mutationFn: async (vars: { id: string; rate: number }) => {
-      const { error } = await (supabase as any).rpc("apply_expense_vat_split", {
+      const { error } = await (db as any).rpc("apply_expense_vat_split", {
         p_expense_id: vars.id,
         p_rate_percent: vars.rate,
         p_note: null,
@@ -132,24 +134,24 @@ export function PendingVatSplitPanel({
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("VAT split applied and posted");
+      toast.success(t("vatSplitPanel.toast.applied"));
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not apply the VAT split"),
+    onError: (e: any) => toast.error(e?.message || t("vatSplitPanel.toast.applyFailed")),
   });
 
   const markNa = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any).rpc("mark_expense_vat_not_applicable", {
+      const { error } = await (db as any).rpc("mark_expense_vat_not_applicable", {
         p_expense_id: id,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Marked as no VAT applicable");
+      toast.success(t("vatSplitPanel.toast.noVat"));
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not update the expense"),
+    onError: (e: any) => toast.error(e?.message || t("vatSplitPanel.toast.updateFailed")),
   });
 
   const totalPendingVat = useMemo(
@@ -185,7 +187,7 @@ export function PendingVatSplitPanel({
       setBulkProgress({ done: 0, total: targets.length });
       for (let i = 0; i < targets.length; i++) {
         const r = targets[i];
-        const { error } = await (supabase as any).rpc("apply_expense_vat_split", {
+        const { error } = await (db as any).rpc("apply_expense_vat_split", {
           p_expense_id: r.id,
           p_rate_percent: rate,
           p_note: `Batch split @ ${rate}%`,
@@ -198,10 +200,10 @@ export function PendingVatSplitPanel({
     },
     onSuccess: ({ ok, failures }) => {
       setBulkProgress(null);
-      if (ok > 0) toast.success(`Applied the VAT split to ${ok} expense(s)`);
+      if (ok > 0) toast.success(t("vatSplitPanel.toast.bulkApplied", { count: ok }));
       if (failures.length > 0) {
         toast.error(
-          `${failures.length} expense(s) could not be split. ${failures[0]}`,
+          t("vatSplitPanel.toast.bulkFailed", { count: failures.length, first: failures[0] }),
           { duration: 8000 },
         );
       }
@@ -209,7 +211,7 @@ export function PendingVatSplitPanel({
     },
     onError: (e: any) => {
       setBulkProgress(null);
-      toast.error(e?.message ?? "Batch VAT split failed");
+      toast.error(e?.message || t("vatSplitPanel.toast.batchFailed"));
       invalidate();
     },
   });
@@ -222,12 +224,12 @@ export function PendingVatSplitPanel({
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Check className="h-4 w-4 text-emerald-600" />
-            {todayOnly ? "No pending VAT splits today" : "No pending VAT splits"}
+            {todayOnly ? t("vatSplitPanel.noPendingVatSplitsToday") : t("vatSplitPanel.noPendingVatSplits")}
           </CardTitle>
           <p className="text-xs text-muted-foreground">
             {todayOnly
-              ? "Every expense recorded today has a net / VAT split or is marked as no VAT."
-              : "Every expense in this branch has a net / VAT split or is marked as no VAT."}
+              ? t("vatSplitPanel.everyExpenseRecordedTodayHas")
+              : t("vatSplitPanel.everyExpenseInThisBranch")}
           </p>
         </CardHeader>
       </Card>
@@ -243,19 +245,17 @@ export function PendingVatSplitPanel({
           />
         ) : null}
         <AlertTriangle className="h-4 w-4 text-amber-600" />
-        {todayOnly ? "Pending VAT split · today" : "Pending VAT split"}
+        {todayOnly ? t("vatSplitPanel.pendingVatSplitToday") : t("vatSplitPanel.pendingVatSplit")}
         <Badge variant="outline" className="border-amber-500/40 text-amber-700">
           {rows.length}
         </Badge>
-        <span className="ml-auto text-xs font-normal text-muted-foreground">
-          Estimated recoverable VAT: {money(totalPendingVat)}
+        <span className="ms-auto text-xs font-normal text-muted-foreground">
+          {t("vatSplitPanel.estimatedVat", { amount: money(totalPendingVat) })}
         </span>
       </CardTitle>
       <p className="text-xs text-muted-foreground">
-        {todayOnly ? "Today's expenses" : "These expenses"} recorded without a net / VAT split. Applying a split treats
-        the recorded total as VAT inclusive and posts DR 1180 Input VAT · CR the expense
-        account — the total never changes.
-        {todayOnly ? " Use the full page for the complete backlog." : ""}
+        {todayOnly ? t("vatSplitPanel.introToday") : t("vatSplitPanel.intro")}
+        {todayOnly ? t("vatSplitPanel.useTheFullPageFor") : ""}
       </p>
       {showPageLink ? (
         <Link
@@ -263,8 +263,7 @@ export function PendingVatSplitPanel({
           className="text-xs font-medium text-primary underline-offset-2 hover:underline"
           onClick={(e) => e.stopPropagation()}
         >
-          Open the full Pending VAT Split page
-        </Link>
+          {t("vatSplitPanel.openTheFullPendingVat")}</Link>
       ) : null}
     </CardHeader>
   );
@@ -274,8 +273,7 @@ export function PendingVatSplitPanel({
         <div className="flex flex-wrap items-end gap-3 border-b bg-muted/20 p-3">
           <div className="space-y-1">
             <label className="text-[11px] font-medium text-muted-foreground">
-              Batch VAT rate %
-            </label>
+              {t("vatSplitPanel.batchVatRate")}</label>
             <Input
               type="number"
               step="0.01"
@@ -287,10 +285,7 @@ export function PendingVatSplitPanel({
             />
           </div>
           <p className="flex-1 text-[11px] text-muted-foreground">
-            Applies the same rate to all {bulkPreview.count} pending expense(s) —
-            {" "}
-            {money(bulkPreview.total)} total, about {money(bulkPreview.vat)} recoverable
-            VAT. Each bill keeps its total; only the tax portion moves to 1180.
+            {t("vatSplitPanel.bulkHint", { count: bulkPreview.count, total: money(bulkPreview.total), vat: money(bulkPreview.vat) })}
           </p>
           <Button
             size="sm"
@@ -298,23 +293,23 @@ export function PendingVatSplitPanel({
             disabled={!bulkRateValid || bulkApply.isPending || applySplit.isPending}
             onClick={() => setBulkConfirmOpen(true)}
           >
-            <Percent className="mr-1 h-3 w-3" />
+            <Percent className="me-1 h-3 w-3" />
             {bulkProgress
-              ? `Applying ${bulkProgress.done}/${bulkProgress.total}…`
-              : "Apply to all pending"}
+              ? t("vatSplitPanel.applyingProgress", { done: bulkProgress.done, total: bulkProgress.total })
+              : t("vatSplitPanel.applyToAllPending")}
           </Button>
         </div>
 
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="w-24">Rate %</TableHead>
-              <TableHead className="text-right">Net</TableHead>
-              <TableHead className="text-right">VAT</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>{t("vatSplitPanel.date")}</TableHead>
+              <TableHead>{t("vatSplitPanel.description")}</TableHead>
+              <TableHead className="text-end">{t("vatSplitPanel.total")}</TableHead>
+              <TableHead className="w-24">{t("vatSplitPanel.rate")}</TableHead>
+              <TableHead className="text-end">{t("vatSplitPanel.net")}</TableHead>
+              <TableHead className="text-end">{t("vatSplitPanel.vat")}</TableHead>
+              <TableHead className="text-end">{t("vatSplitPanel.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -341,12 +336,11 @@ export function PendingVatSplitPanel({
                   <TableCell className="max-w-[220px] truncate text-xs">
                     {r.description || "—"}
                     {r.ledger_posted ? (
-                      <Badge variant="secondary" className="ml-2 text-[10px]">
-                        posted
-                      </Badge>
+                      <Badge variant="secondary" className="ms-2 text-[10px]">
+                        {t("vatSplitPanel.posted")}</Badge>
                     ) : null}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
+                  <TableCell className="text-end font-mono text-xs tabular-nums">
                     {money(r.amount)}
                   </TableCell>
                   <TableCell>
@@ -375,10 +369,10 @@ export function PendingVatSplitPanel({
                       </p>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
+                  <TableCell className="text-end font-mono text-xs tabular-nums">
                     {money(split.net)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums text-emerald-700">
+                  <TableCell className="text-end font-mono text-xs tabular-nums text-emerald-700">
                     {money(split.vat)}
                   </TableCell>
                   <TableCell>
@@ -389,9 +383,8 @@ export function PendingVatSplitPanel({
                         disabled={busy || !consistency.valid}
                         onClick={() => applySplit.mutate({ id: r.id, rate })}
                       >
-                        <Percent className="mr-1 h-3 w-3" />
-                        Apply
-                      </Button>
+                        <Percent className="me-1 h-3 w-3" />
+                        {t("vatSplitPanel.apply")}</Button>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -399,9 +392,8 @@ export function PendingVatSplitPanel({
                         disabled={busy}
                         onClick={() => markNa.mutate(r.id)}
                       >
-                        <X className="mr-1 h-3 w-3" />
-                        No VAT
-                      </Button>
+                        <X className="me-1 h-3 w-3" />
+                        {t("vatSplitPanel.noVat")}</Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -411,9 +403,7 @@ export function PendingVatSplitPanel({
         </Table>
       <div className="flex items-center gap-2 border-t p-3 text-[11px] text-muted-foreground">
         <Check className="h-3 w-3" />
-        Applied splits update the bill and, when already posted, create a
-        &ldquo;Retroactive VAT split&rdquo; correction batch in the ledger.
-      </div>
+        {t("vatSplitPanel.appliedSplitsUpdateTheBill")}</div>
     </CardContent>
   );
 
@@ -422,25 +412,21 @@ export function PendingVatSplitPanel({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            Apply {effectiveBulkRate}% VAT to {bulkPreview.count} expense(s)?
+            {t("vatSplitPanel.bulkConfirmTitle", { rate: effectiveBulkRate, count: bulkPreview.count })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            Each bill is treated as VAT inclusive: {money(bulkPreview.total)} total
-            splits into about {money(bulkPreview.total - bulkPreview.vat)} net and{" "}
-            {money(bulkPreview.vat)} recoverable VAT. Posted bills get a retroactive
-            correction batch in the ledger. This is logged in the VAT split audit trail.
+            {t("vatSplitPanel.bulkConfirmBody", { total: money(bulkPreview.total), net: money(bulkPreview.total - bulkPreview.vat), vat: money(bulkPreview.vat) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("vatSplitPanel.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
               setBulkConfirmOpen(false);
               bulkApply.mutate(effectiveBulkRate);
             }}
           >
-            Apply to all
-          </AlertDialogAction>
+            {t("vatSplitPanel.applyToAll")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -463,7 +449,7 @@ export function PendingVatSplitPanel({
     <Card className="border-amber-500/40">
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button type="button" className="w-full text-left">
+          <button type="button" className="w-full text-start">
             {header}
           </button>
         </CollapsibleTrigger>

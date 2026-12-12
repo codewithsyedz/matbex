@@ -1,4 +1,6 @@
 import { Coins, RefreshCw, User, Shield, Database, Target, UtensilsCrossed, Monitor, Printer, Bell, Palette, Languages, ClipboardCheck, ScanLine, Building2, CreditCard, Rocket, Calculator } from "lucide-react";
+import { DataPrivacyCard } from "@/components/settings/DataPrivacyCard";
+import { SupportAccessCard } from "@/components/settings/SupportAccessCard";
 import {
   Select,
   SelectContent,
@@ -37,6 +39,7 @@ import { WhatsAppSummarySettings } from "@/components/settings/WhatsAppSummarySe
 import { TwilioSettings } from "@/components/settings/TwilioSettings";
 import { TwilioCredentialsForm } from "@/components/settings/TwilioCredentialsForm";
 import { WhatsAppSummaryPreview } from "@/components/settings/WhatsAppSummaryPreview";
+import { AccountingAlertsCard } from "@/components/settings/AccountingAlertsCard";
 import { RiyadhCutoffTester } from "@/components/settings/RiyadhCutoffTester";
 import { WhatsAppDeliveryAudit } from "@/components/settings/WhatsAppDeliveryAudit";
 import { WhatsAppResendCard } from "@/components/settings/WhatsAppResendCard";
@@ -339,6 +342,7 @@ export default function Settings() {
             <WorkspaceCodeCard />
             <ImpersonationAnalyticsCard />
             <ImpersonationHistoryCard />
+            <SupportAccessCard />
           </TabsContent>
 
           {/* Notifications Tab - Owners only */}
@@ -359,6 +363,9 @@ export default function Settings() {
               </div>
               <div className="mt-6">
                 <WhatsAppSummaryPreview />
+              </div>
+              <div className="mt-6">
+                <AccountingAlertsCard />
               </div>
               <div className="mt-6">
                 <RiyadhCutoffTester />
@@ -386,7 +393,8 @@ export default function Settings() {
           )}
 
           {/* Data Tab */}
-          <TabsContent value="data" className="fade-slide-in">
+          <TabsContent value="data" className="space-y-6 fade-slide-in">
+            <DataPrivacyCard />
             <DataExportManager />
           </TabsContent>
 

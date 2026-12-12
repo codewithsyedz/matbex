@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { addMonths, eachDayOfInterval, endOfMonth, format, isAfter, startOfMonth, subMonths } from "date-fns";
 import { CalendarClock, ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
@@ -27,16 +28,9 @@ const statusTone: Record<DayEndStatus, string> = {
   reopened: "bg-purple-50 text-purple-700 border-purple-200",
 };
 
-const statusShort: Record<DayEndStatus, string> = {
-  open: "—",
-  draft: "Draft",
-  closed: "Closed",
-  partially_reversed: "Partial",
-  reversed: "Reversed",
-  reopened: "Reopened",
-};
 
 export default function DayEndStatusMatrix() {
+  const { t, i18n } = useTranslation();
   const { branches, pinnedBranchId, canSwitchBranches } = useBranch();
   const { format: fmt } = useCurrency();
   const [month, setMonth] = useState<Date>(startOfMonth(new Date()));
@@ -73,7 +67,7 @@ export default function DayEndStatusMatrix() {
 
   const exportCsv = () => {
     if (days.length === 0 || branchIds.length === 0) {
-      toast.error("Nothing to export");
+      toast.error(t("dayEndMatrix.nothingToExport"));
       return;
     }
     const header = ["Date", "Branch", "Status", "Total sales", "Ledger posted", "Voided lines", "Reversed adjustments", "Overhead status"];
@@ -111,17 +105,15 @@ export default function DayEndStatusMatrix() {
       <div className="flex flex-wrap items-center justify-between gap-3 min-h-[56px]">
           <div className="min-w-[240px] flex-1"><h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
             <CalendarClock className="h-5 w-5 text-primary" />
-            Day-End Status Matrix
-          </h1>
+            {t("dayEndMatrix.dayEndStatusMatrix")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            See at a glance which business days are closed, reopened, or partially reversed per branch.
-          </p>
+            {t("dayEndMatrix.seeAtAGlanceWhich")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setMonth((m) => subMonths(m, 1))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="min-w-[9rem] text-center text-sm font-medium">{format(month, "MMMM yyyy")}</span>
+          <span className="min-w-[9rem] text-center text-sm font-medium">{new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" }).format(month)}</span>
           <Button
             variant="outline"
             size="icon"
@@ -131,30 +123,27 @@ export default function DayEndStatusMatrix() {
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
-            <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            Live
-          </Badge>
+            <span className="me-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            {t("dayEndMatrix.live")}</Badge>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+            <RefreshCw className="h-4 w-4 me-2" /> {t("dayEndMatrix.refresh")}</Button>
           <Button variant="outline" size="sm" onClick={exportCsv}>
-            <Download className="h-4 w-4 mr-2" /> CSV
-          </Button>
+            <Download className="h-4 w-4 me-2" /> {t("dayEndMatrix.csv")}</Button>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
         {(Object.keys(DAY_END_STATUS_LABEL) as DayEndStatus[]).map((s) => (
           <Badge key={s} variant="outline" className={statusTone[s]}>
-            {DAY_END_STATUS_LABEL[s]} · {summary[s]}
+            {t(`dayEndMatrix.status.${s}`)} · {summary[s]}
           </Badge>
         ))}
       </div>
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-medium">{format(month, "MMMM yyyy")} · {visibleBranches.length} branch(es)</CardTitle>
-          <CardDescription>Click any cell to open the reversal & reopening audit for that day and branch.</CardDescription>
+          <CardTitle className="text-base font-medium">{t("dayEndMatrix.monthBranches", { month: new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" }).format(month), count: visibleBranches.length })}</CardTitle>
+          <CardDescription>{t("dayEndMatrix.clickAnyCellToOpen")}</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -162,16 +151,16 @@ export default function DayEndStatusMatrix() {
               {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
             </div>
           ) : visibleBranches.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No branches available.</p>
+            <p className="text-sm text-muted-foreground">{t("dayEndMatrix.noBranchesAvailable")}</p>
           ) : (
             <TooltipProvider delayDuration={150}>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-separate border-spacing-y-1">
                   <thead>
                     <tr>
-                      <th className="text-left font-medium text-muted-foreground px-2 sticky left-0 bg-background">Date</th>
+                      <th className="text-start font-medium text-muted-foreground px-2 sticky start-0 bg-background">{t("dayEndMatrix.date")}</th>
                       {visibleBranches.map((b: any) => (
-                        <th key={b.id} className="text-left font-medium text-muted-foreground px-2 whitespace-nowrap">
+                        <th key={b.id} className="text-start font-medium text-muted-foreground px-2 whitespace-nowrap">
                           {b.name}
                         </th>
                       ))}
@@ -180,8 +169,8 @@ export default function DayEndStatusMatrix() {
                   <tbody>
                     {days.map((d) => (
                       <tr key={d.toISOString()}>
-                        <td className="px-2 whitespace-nowrap font-medium sticky left-0 bg-background">
-                          {format(d, "EEE dd MMM")}
+                        <td className="px-2 whitespace-nowrap font-medium sticky start-0 bg-background">
+                          {new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "2-digit", month: "short" }).format(d)}
                         </td>
                         {visibleBranches.map((b: any) => {
                           const c = cellFor(d, b.id);
@@ -194,16 +183,16 @@ export default function DayEndStatusMatrix() {
                                     to={`/reports/reversal-audit?date=${format(d, "yyyy-MM-dd")}&branch=${b.id}`}
                                     className={`block rounded-md border px-2 py-1 text-xs transition-opacity hover:opacity-80 ${statusTone[status]}`}
                                   >
-                                    {statusShort[status]}
+                                    {status === "open" ? "—" : t(`dayEndMatrix.short.${status}`)}
                                   </Link>
                                 </TooltipTrigger>
                                 <TooltipContent className="text-xs space-y-1">
-                                  <p className="font-medium">{DAY_END_STATUS_LABEL[status]}</p>
-                                  <p>Sales: {c?.totalSales != null ? fmt(c.totalSales) : "not recorded"}</p>
-                                  <p>Ledger posted: {c?.ledgerPosted ? "yes" : "no"}</p>
-                                  <p>Voided ledger lines: {c?.voidedLines ?? 0}</p>
-                                  <p>Reversed adjustments: {c?.reversedAdjustments ?? 0}</p>
-                                  {c?.overheadStatus && <p>Overhead: {c.overheadStatus}</p>}
+                                  <p className="font-medium">{t(`dayEndMatrix.status.${status}`)}</p>
+                                  <p>{t("dayEndMatrix.tipSales", { value: c?.totalSales != null ? fmt(c.totalSales) : t("dayEndMatrix.notRecorded") })}</p>
+                                  <p>{t("dayEndMatrix.tipLedger", { value: c?.ledgerPosted ? t("dayEndMatrix.yes") : t("dayEndMatrix.no") })}</p>
+                                  <p>{t("dayEndMatrix.tipVoided", { value: c?.voidedLines ?? 0 })}</p>
+                                  <p>{t("dayEndMatrix.tipReversed", { value: c?.reversedAdjustments ?? 0 })}</p>
+                                  {c?.overheadStatus && <p>{t("dayEndMatrix.tipOverhead", { value: t(`overheadClosing.status.${c.overheadStatus}`, { defaultValue: c.overheadStatus }) })}</p>}
                                 </TooltipContent>
                               </Tooltip>
                             </td>

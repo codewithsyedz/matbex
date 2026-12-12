@@ -63,7 +63,6 @@ const VerifyZatcaReport = lazy(() => import("@/pages/VerifyZatcaReport"));
 
 // KSA SEO landing pages (single template, 6 slugs)
 const SeoLanding = lazy(() => import("@/pages/seo/SeoLanding"));
-const OAuthConsent = lazy(() => import("@/pages/OAuthConsent"));
 const ArabicHomepage = lazy(() => import("@/pages/ArabicHomepage"));
 const ZatcaPhase2Guide = lazy(() => import("@/pages/blog/ZatcaPhase2Guide"));
 const RestaurantCogsGuide = lazy(() => import("@/pages/blog/RestaurantCogsGuide"));
@@ -123,6 +122,7 @@ const Inventory = lazy(() => import("@/pages/Inventory"));
 const Reports = lazy(() => import("@/pages/Reports"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const Team = lazy(() => import("@/pages/Team"));
+const Support = lazy(() => import("@/pages/Support"));
 const Staff = lazy(() => import("@/pages/Staff"));
 const FinesHistory = lazy(() => import("@/pages/FinesHistory"));
 const SalaryCalendar = lazy(() => import("@/pages/SalaryCalendar"));
@@ -197,6 +197,8 @@ const Settlements = lazy(() => import("@/pages/Settlements"));
 const Chat = lazy(() => import("@/pages/Chat"));
 const AuditLogs = lazy(() => import("@/pages/AuditLogs"));
 const Accounting = lazy(() => import("@/pages/Accounting"));
+const Approvals = lazy(() => import("@/pages/Approvals"));
+const HealthChecks = lazy(() => import("@/pages/HealthChecks"));
 const FinanceDashboard = lazy(() => import("@/pages/FinanceDashboard"));
 const TrialBalance = lazy(() => import("@/pages/TrialBalance"));
 const ProfitLoss = lazy(() => import("@/pages/ProfitLoss"));
@@ -229,6 +231,9 @@ const Compliance = lazy(() => import("@/pages/Compliance"));
 const InstallmentReconciliation = lazy(() => import("@/pages/InstallmentReconciliation"));
 const BnplReport = lazy(() => import("@/pages/BnplReport"));
 const CardSettlementClearing = lazy(() => import("@/pages/CardSettlementClearing"));
+const BankReconciliation = lazy(() => import("@/pages/BankReconciliation"));
+const CustomerAging = lazy(() => import("@/pages/CustomerAging"));
+const CustomerStatement = lazy(() => import("@/pages/CustomerStatement"));
 const CoaMigrationPreview = lazy(() => import("@/pages/CoaMigrationPreview"));
 const PostingRuleAudit = lazy(() => import("@/pages/PostingRuleAudit"));
 const DailyOverheadClosing = lazy(() => import("@/pages/DailyOverheadClosing"));
@@ -247,6 +252,11 @@ const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
 const AdminTenants = lazy(() => import("@/pages/admin/AdminTenants"));
 const AdminTenantDetails = lazy(() => import("@/pages/admin/AdminTenantDetails"));
 const AdminPlans = lazy(() => import("@/pages/admin/AdminPlans"));
+const AdminRevenue = lazy(() => import("@/pages/admin/AdminRevenue"));
+const AdminJobs = lazy(() => import("@/pages/admin/AdminJobs"));
+const AdminAnnouncements = lazy(() => import("@/pages/admin/AdminAnnouncements"));
+const AdminCustomerHealth = lazy(() => import("@/pages/admin/AdminCustomerHealth"));
+const AdminSupport = lazy(() => import("@/pages/admin/AdminSupport"));
 const AdminWebhooks = lazy(() => import("@/pages/admin/AdminWebhooks"));
 const AdminAuditLogs = lazy(() => import("@/pages/admin/AdminAuditLogs"));
 const AdminResidencyAudit = lazy(() => import("@/pages/admin/AdminResidencyAudit"));
@@ -342,6 +352,9 @@ const TenantRoute = ({
   );
 };
 
+// Until the Close page (COD-17) lands, its route opens the closest existing screen.
+const CloseRedirect = () => <Navigate to="/accounting?tab=period-close" replace />;
+
 export function AnimatedRoutes() {
   const location = useLocation();
   usePageViewTracker();
@@ -429,7 +442,6 @@ export function AnimatedRoutes() {
         />
         <Route path="/auth" element={<LazyRoute Component={Auth} />} />
         <Route path="/auth/callback" element={<LazyRoute Component={AuthCallback} />} />
-        <Route path="/.lovable/oauth/consent" element={<LazyRoute Component={OAuthConsent} />} />
         <Route path="/reset-password" element={<LazyRoute Component={ResetPassword} />} />
         <Route path="/zoho/callback" element={<LazyRoute Component={ZohoCallback} />} />
         <Route path="/quickbooks/callback" element={<LazyRoute Component={QuickBooksCallback} />} />
@@ -563,6 +575,31 @@ export function AnimatedRoutes() {
         <Route path="/admin/custom-domains" element={
           <ProtectedAdminRoute>
             <LazyLoadErrorBoundary><Suspense fallback={<RouteLoadingFallback />}><AdminCustomDomains /></Suspense></LazyLoadErrorBoundary>
+          </ProtectedAdminRoute>
+        } />
+        <Route path="/admin/announcements" element={
+          <ProtectedAdminRoute>
+            <LazyLoadErrorBoundary><Suspense fallback={<RouteLoadingFallback />}><AdminAnnouncements /></Suspense></LazyLoadErrorBoundary>
+          </ProtectedAdminRoute>
+        } />
+        <Route path="/admin/support" element={
+          <ProtectedAdminRoute>
+            <LazyLoadErrorBoundary><Suspense fallback={<RouteLoadingFallback />}><AdminSupport /></Suspense></LazyLoadErrorBoundary>
+          </ProtectedAdminRoute>
+        } />
+        <Route path="/admin/health" element={
+          <ProtectedAdminRoute>
+            <LazyLoadErrorBoundary><Suspense fallback={<RouteLoadingFallback />}><AdminCustomerHealth /></Suspense></LazyLoadErrorBoundary>
+          </ProtectedAdminRoute>
+        } />
+        <Route path="/admin/jobs" element={
+          <ProtectedAdminRoute>
+            <LazyLoadErrorBoundary><Suspense fallback={<RouteLoadingFallback />}><AdminJobs /></Suspense></LazyLoadErrorBoundary>
+          </ProtectedAdminRoute>
+        } />
+        <Route path="/admin/revenue" element={
+          <ProtectedAdminRoute>
+            <LazyLoadErrorBoundary><Suspense fallback={<RouteLoadingFallback />}><AdminRevenue /></Suspense></LazyLoadErrorBoundary>
           </ProtectedAdminRoute>
         } />
         <Route path="/admin/plans" element={
@@ -969,6 +1006,9 @@ export function AnimatedRoutes() {
         <Route path="/accounting/bnpl-report" element={
           <TenantRoute Component={BnplReport} />
         } />
+        <Route path="/accounting/bank-reconciliation" element={
+          <TenantRoute Component={BankReconciliation} />
+        } />
         <Route path="/accounting/card-settlement-clearing" element={
           <TenantRoute Component={CardSettlementClearing} />
         } />
@@ -1017,6 +1057,12 @@ export function AnimatedRoutes() {
         <Route path="/customers/:id" element={
           <TenantRoute Component={CustomerDetail} />
         } />
+        <Route path="/customers/:id/statement" element={
+          <TenantRoute Component={CustomerStatement} />
+        } />
+        <Route path="/reports/customer-aging" element={
+          <TenantRoute Component={CustomerAging} />
+        } />
         <Route path="/settlements" element={
           <TenantRoute Component={Settlements} />
         } />
@@ -1025,6 +1071,15 @@ export function AnimatedRoutes() {
         } />
         <Route path="/audit-logs" element={
           <TenantRoute Component={AuditLogs} />
+        } />
+        <Route path="/accounting/close" element={
+          <TenantRoute Component={CloseRedirect} />
+        } />
+        <Route path="/accounting/approvals" element={
+          <TenantRoute Component={Approvals} />
+        } />
+        <Route path="/reports/health-checks" element={
+          <TenantRoute Component={HealthChecks} />
         } />
         <Route path="/accounting" element={
           <TenantRoute Component={Accounting} />
@@ -1040,6 +1095,9 @@ export function AnimatedRoutes() {
         } />
         <Route path="/team" element={
           <TenantRoute Component={Team} />
+        } />
+        <Route path="/support" element={
+          <TenantRoute Component={Support} />
         } />
         <Route path="/staff" element={
           <TenantRoute Component={Staff} />
